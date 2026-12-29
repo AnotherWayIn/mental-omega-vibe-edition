@@ -29,6 +29,10 @@ xcuserdata/
 *.dmg
 *.pkg
 *.zip
+*.vibe
+*.vibe.download/
+*.vibe.crdownload
+*.vibe.part
 *.7z
 *.tar
 *.gz

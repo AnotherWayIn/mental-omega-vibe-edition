@@ -31,10 +31,10 @@ MAX_BYTES = 8 << 20
 GAME_EXTENSIONS = {'.mix', '.mmx', '.exe', '.dll', '.tlb', '.mpr', '.csf', '.pkt', '.bik', '.vqa', '.shp', '.pal',
                    '.aud', '.wav', '.sav', '.yrm', '.vxl', '.hva', '.tem', '.sno', '.urb', '.des', '.lun', '.ubn',
                    '.dsk', '.mobileprovision', '.p12', '.cer', '.keychain', '.keychain-db', '.pfx', '.pem', '.key',
-                   '.mof', '.sjf', '.dmg', '.pkg', '.zip', '.bundle', '.7z', '.tar', '.gz', '.dylib', '.o', '.a',
+                   '.mof', '.sjf', '.dmg', '.pkg', '.zip', '.vibe', '.bundle', '.7z', '.tar', '.gz', '.dylib', '.o', '.a',
                    '.dmp', '.state', '.log', '.trace', '.p8', '.mp3', '.ogg', '.m4a', '.mov', '.mp4', '.bmp'}
 GAME_NAMES = {'game.exe', 'gamemd.exe', 'binkw32.dll', 'ra2.tlb', 'ra2md.tlb', 'blowfish.dll', 'ra2.ini', 'ra2md.ini'}
-OWN_SOURCES = {'.cpp', '.hpp', '.h', '.inc', '.mm', '.c', '.py', '.sh', '.cmake'}
+OWN_SOURCES = {'.cpp', '.hpp', '.h', '.inc', '.mm', '.c', '.py', '.sh', '.cmake', '.swift'}
 LOCAL_PATH = re.compile(rb'/(?:Users|Volumes)/[A-Za-z0-9]')
 
 
@@ -43,6 +43,8 @@ def local_artifact(path):
     name = path.name.lower()
     return (path.suffix.lower() in GAME_EXTENSIONS or name in GAME_NAMES
             or name in {'.env', 'display.plist', '.ds_store'} or name.startswith('.env.')
+            or name.endswith(('.vibe.part', '.vibe.crdownload'))
+            or any(part.lower().endswith('.vibe.download') for part in path.parts)
             or any(part.lower().endswith(('.app', '.dsym', '.xcarchive'))
                    for part in path.parts[:-1])
             or path.parts[0].lower() in {'build', 'dist', 'toolchains', 'private'})

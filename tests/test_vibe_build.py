@@ -93,6 +93,7 @@ class AppTests(unittest.TestCase):
 
     def test_unwanted_git_paths(self):
         for file in ("Demo.app/Contents/Info.plist", "dist/manifest", "local.ZIP", "frames.sjf",
+                     "archive.VIBE", "test.vibe.download/Info.plist", "test.vibe.part", "test.vibe.crdownload",
                      "frames.mof", "AuthKey.p8", ".env.local", "tailscaled.state", "slot.SAV"):
             self.assertTrue(local_artifact(Path(file)), file)
         for file in ("mo/extend.py", "yr/fixups.json", "tools/build_vibe.py", "vendor/example/PIN"):

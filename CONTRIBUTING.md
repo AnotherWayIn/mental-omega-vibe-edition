@@ -11,7 +11,7 @@ Run from the checkout root. Set `APP` to your own intact **39.7** application. T
 ```sh
 export RA2_SDL_SOURCE="$HOME/Developer/SDL3-3.4.2"
 export RA2_LLVM_MINGW="$HOME/Developer/llvm-mingw-20261020-ucrt-macos-universal"
-APP="/Applications/Mental Omega Vibe Edition.app"
+APP="$HOME/Applications/Mental Omega Vibe Edition.app"
 python3 -B tools/build_vibe.py "$APP"
 ```
 
@@ -36,6 +36,27 @@ cmake -S . -B build/vibe-public -G Ninja -DCMAKE_BUILD_TYPE=Release \
   -DPython3_EXECUTABLE="$(command -v python3)"
 RA2_LAYOUT_CACHE=0 cmake --build build/vibe-public --target yr-native --parallel 4
 ```
+
+### Mac release installer
+
+Players can use the [prebuilt installer](README.md#play-on-your-mac). To work on the installer itself, use Xcode Command Line Tools and the public release app at `$APP`. The build reads the verified icon and version from your app. It produces an ad hoc installer ZIP under `dist/` and refuses to overwrite an existing ZIP.
+
+```sh
+python3 -B packaging/vibe/build_installer.py "$APP"
+```
+
+Run the offline checks from the repository root. Only the optional full installation test needs the released game files.
+
+```sh
+mkdir -p build
+xcrun swiftc -swift-version 5 -target arm64-apple-macos13.0 -parse-as-library -O \
+  packaging/vibe/InstallerCore.swift packaging/vibe/InstallerTests.swift -o build/test-installer
+build/test-installer packaging/vibe/Release.json
+```
+
+For a full test, append the folder containing the three `.vibe` files and a new, empty output folder to the last command. The test verifies the restored app without launching it. Allow 16 GB of free space in addition to the downloads.
+
+`packaging/vibe/Release.json` pins the tag, ordered part sizes and SHA-256 digests, the complete ZIP and the app’s signed files. The parts are consecutive byte ranges of the release ZIP in manifest order. For a new build, generate the checksums from the exact files you plan to publish and test the whole install before tagging. Keep the ZIP, parts and any local credentials out of commits.
 
 ### Editing generated gameplay rules
 

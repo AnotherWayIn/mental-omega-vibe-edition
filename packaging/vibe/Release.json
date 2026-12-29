@@ -1,0 +1,30 @@
+{
+  "tag": "v0.10.0-39.7",
+  "version": "39.7",
+  "archiveBytes": 6424646879,
+  "archiveSHA256": "24e9fb963864665fa64b953d526c766b664adef72218e51da691510f30536c39",
+  "appBytes": 8699892188,
+  "executableSHA256": "e8593bf96cf0e900e4cc55d394bc3ed74c7460f638bedc12d75350270ccb31dd",
+  "parts": [
+    {
+      "name": "Vibe-39.7-01-of-03.vibe",
+      "bytes": 2141548960,
+      "sha256": "7ef9b17d4589ac397e4e08447d1d48af31e68072fe57c79878d4ee6ea67facf1"
+    },
+    {
+      "name": "Vibe-39.7-02-of-03.vibe",
+      "bytes": 2141548960,
+      "sha256": "d51bd512d6fa2e652c843631d30d2108c08c8735c78f11b812254c3abd97c3c9"
+    },
+    {
+      "name": "Vibe-39.7-03-of-03.vibe",
+      "bytes": 2141548959,
+      "sha256": "56aefbcd2e16f3af7df8ff3bb63da424adec0789dd0137c2f3a13e02eaf8524e"
+    }
+  ],
+  "appFiles": 893,
+  "sdlSHA256": "c40b7633e6327fd3eab080a2ab832e607a6367d22d13ce5af8704711f2375837",
+  "resourcesSHA256": "5595cd174349e089155e72c21e737aed26e8b475fdfcbd7704de05bf3258ad00",
+  "infoSHA256": "1376ade9a6bc53d7d5b04e66e41971f3164d901af96ff9ff9e797d9b0b823f47",
+  "iconSHA256": "fecf1acfd9957e1be325f0b4580c1346684a4098bca53f8ab1b666a57bacf526"
+}
