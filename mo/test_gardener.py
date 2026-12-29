@@ -12,11 +12,11 @@ import re
 import subprocess
 import tempfile
 
-from content import Mix
+from solo_app import check_campaign, selected_app
+from vibe39.game_session import one_match
 
 here = Path(__file__).resolve().parent
-app = here.parents[1] / 'Mental Omega Native.app/Contents'
-mission_sha = 'bbd07a9d8f3a367a2e9ab8fb7eef3d8ed1c2c5e67e86c40f59d444d6c013bca5'
+app = selected_app()/'Contents'
 
 T, S, C, P, E = 'TENGU', 'SSRV', 'CARV', 'PRES', 'EINS'
 
@@ -89,6 +89,7 @@ def verify(s):
     print('PASS transport reached the portal at frame', frames['01000148'])
     print('PASS', current[0])
 
+@one_match()
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('--binary', type=Path, default=app/'MacOS/MentalOmega')
@@ -97,9 +98,9 @@ def main():
                      help='Use Continue at the victory screen and check that Panic Cycle loads')
     args = cli.parse_args()
     binary, game = args.binary.resolve(), args.data_dir.resolve()
-    assert not (game/'AGARDENER.MAP').exists()
-    mission = Mix(game/'expandmd97.mix').get('AGARDENER.MAP')
-    assert sha256(mission).hexdigest() == mission_sha
+    if not __debug__:
+        cli.error('Use Python with assertions enabled')
+    mission_sha = check_campaign(game, 'AGARDENER')
     home = Path(tempfile.mkdtemp(prefix='gardener-', dir=here))
     print('Log', home/'run.log', flush=True)
     digest = sha256(binary.read_bytes()).hexdigest()

@@ -12,7 +12,32 @@ from unittest.mock import patch
 
 import content
 from saves import VERSION
-from solo_app import has_receipt, mission_data, saved_games, selected_app, verify_inputs, write_test_map
+from solo_app import (catalog_errors, has_receipt, mission_data, saved_games, selected_app,
+                      verify_inputs, write_test_map)
+
+
+class MissionStarts(unittest.TestCase):
+    def test_stays_on_requested_mission_and_difficulty(self):
+        trace = (
+            'scenario: starting Test.map\nmo-level player 2 cpu 0\nmo-level player 2 cpu 0\n'
+            'harness-order 30 rects: 1\nsoak-digest 120 123456ab technos 56 player 3\n'
+            'harness-order 120 rects: 1\nhost: quit requested\nhost: quitting\n'
+        )
+
+        def errors(log, code=0):
+            return catalog_errors(log, 'TEST.MAP', 2, [30, 120], code)
+
+        self.assertEqual(errors(trace), [])
+        for bad in (trace+'scenario: starting Other.map\n', trace+'mo-level player 0 cpu 2\n',
+                    trace.replace('soak-digest 120', 'soak-digest 240'),
+                    trace.replace('30 rects: 1', '30 rects: 10'),
+                    trace.replace('host: quit requested', 'interrupted'),
+                    trace+'unrecovered error\n', trace+'mo-airburst\n', trace+'force-end: win\n',
+                    trace+'crash: terminated\n', trace+'mo-sync: state mismatch\n',
+                    trace+'resume: loaded PREVIOUS.SAV\n', trace+'soak-end TEST.MAP lost at frame 85\n'):
+            with self.subTest(log=bad):
+                self.assertTrue(errors(bad))
+        self.assertTrue(errors(trace, 1))
 
 
 class Selection(unittest.TestCase):

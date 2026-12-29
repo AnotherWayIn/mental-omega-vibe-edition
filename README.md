@@ -25,8 +25,13 @@ python3 -B mo/vibe39/diagnostics/test_diagnostics.py
 python3 -B mo/vibe39/diagnostics/test_window_helper.py
 python3 -B yr/tools/test_mac_link.py
 python3 -B mo/test_solo_app.py
+python3 -B mo/test_replay_checks.py
+python3 -B mo/test_loopback.py
+python3 -B mo/vibe39/save_test.py --sanitize
 /bin/zsh mo/vibe39/branding/check_ui.sh
 ```
+
+The storage check simulates a full disk during a write and again when the filesystem syncs the save. It checks that a failed save leaves the previous slot readable. Only temporary files are used.
 
 To test the installed mission list, set `VIBE_MISSION_INDEX` to the path of `Contents/Resources/Game/Missions.tsv` inside your app before running the UI check. This verifies every ID, filter and difficulty selection. Campaign progression needs separate gameplay testing.
 
@@ -81,6 +86,31 @@ python3 -B mo/vibe39/pair.py --app "$APP" --lan --frames 2200
 
 The clients use temporary test profiles and local logs. A loopback run checks the lobby, chat and simulation consistency. A match across two physical Macs needs separate verification.
 
+### Recovering a private match
+
+To exercise the game's Tailscale connection on one Mac, set `OTHER_APP` to the public bundle or the same app as `APP`. This test runs a host and guest on localhost. It uses no Tailscale account, invitation or external relay.
+
+```sh
+MO_FRAMES=2400 python3 -B mo/pair.py --tailscale-loopback \
+  --host-app "$APP" --guest-app "$OTHER_APP" --guest-first --mixed-displays \
+  --simulate-delay --reorder-load --outage 8 --pings --era 4
+```
+
+The two clients use different display settings. The test delays packets, drops every hundredth packet outside a simulated interruption and sends a late loading update. It checks that both clients recover after eight seconds without traffic, then compares their simulation records. It also checks chat, map signals and the tech limit. The frame numbers refer to simulation ticks. A live network and visible display need separate tests.
+
+### Map menus and previews
+
+These two checks open Customize Battle with disposable settings, muted audio and hidden video. The first visits all 21 Skirmish modes. The second uses a local LAN lobby to visit all 25 modes and load every map preview. Neither needs a second player.
+
+```sh
+python3 -B mo/vibe39/search_test.py --app "$APP" --all-modes
+python3 -B mo/vibe39/search_test.py --app "$APP" --previews
+```
+
+The tests expect the supplied catalog of 766 release maps and 12 extras. They compare the map files, mode assignments, labels and row order. They exercise search, keyboard navigation, preview loading, Cancel and Use Map. Skirmish omits No Rush and the three co-op difficulties.
+
+To review a saved run, use `--verify "$REPORT"` in place of `--app "$APP"` and keep the other flags. Set `REPORT` to the printed folder. This checks the log only. Run against the app again to verify the current files.
+
 ### Single-player checks
 
 Use the same Vibe Edition app for the executable, maps and rules. These checks use isolated profiles, dummy audio and video, and one game process at a time by default. Run on an APFS volume with space for temporary data and saves.
@@ -94,7 +124,35 @@ python3 -B mo/test_relaunch.py "$REPORTS" --app "$APP"
 
 Set `REPORTS` to the first line printed by `test_solo.py` before running the last command. It checks the recorded executable, reports and three saves before loading them through Single Player. To try another reader, use `--app "$OTHER_APP" --source-app "$APP"`. Keep the reports and temporary profiles in their original locations.
 
-The suite verifies saves, effect timers, AI expansion and scripted mission actions. Its score-screen checks trigger victories to exercise transitions. For a separate launch check of all 97 entries, run `python3 -B mo/test_mission_catalog.py` with the same `MO_TEST_APP`. Set `MO_ONLY=all1,sov1,EPEACE,FNOBODY` for just the four campaign openings. These checks do not establish that every campaign can be completed.
+The suite verifies saves, effect timers, AI expansion and scripted mission actions. Its score-screen checks trigger victories to exercise transitions.
+
+To check the first 300 simulation ticks of all 97 entries on Normal, use the same `MO_TEST_APP`. The catalog check makes a temporary copy of the signed app with macOS file cloning. Keep the app and checkout on the same APFS volume.
+
+```sh
+MO_ONLY= MO_WORKERS=1 MO_FRAMES=300 MO_DIFFICULTY=1 MO_TEST_RENDER_BATCH=1 python3 -B mo/test_mission_catalog.py
+```
+
+Set `MO_ONLY=all1,sov1,EPEACE,FNOBODY` to check just the four campaign openings. Each run checks the scenario, difficulty, simulation samples, input checkpoints and clean exit. The test retains logs and discards each temporary profile. Passing this check establishes that missions start and advance. The longer tests below check specific objectives and victories.
+
+### Playing missions to victory
+
+These longer tests use the unmodified 3.3.6 missions shipped in Vibe Edition. Each starts on Easy with a fixed seed and requires the game to award victory. Leave the app closed. Run one command at a time after setting `MO_TEST_APP` to the installed bundle.
+
+```sh
+python3 -B mo/test_gardener.py --continue-campaign
+python3 -B mo/test_campaign_replay.py SJUGGER
+python3 -B mo/test_campaign_replay.py ADEMON
+```
+
+| Mission | What the test checks |
+| --- | --- |
+| The Gardener | Four scientists evacuate, the transport reaches the portal and Continue opens Panic Cycle. |
+| Juggernaut | Congress survives the timed defence across two saves and three game processes. |
+| Digital Demon | The assembly objectives, escort and evacuation complete across fourteen saves and fifteen game processes. |
+
+The [player inputs](mo/routes) contain orders, clicks and observation requests. The runner verifies the mission and rules, loads only saves it has just made and rejects a forced outcome. A unit can be unavailable when a scheduled order arrives. The checks compare the exact order sequence and require the objective events and victory.
+
+The two longer runs print a report folder. To check an existing report, repeat the command with `--verify "$REPORT"` and the same app. Compressed logs and checkpoint hashes stay local. The temporary saves are discarded. These hidden tests skip movies and sound and measure simulation behaviour only.
 
 ## Source map
 

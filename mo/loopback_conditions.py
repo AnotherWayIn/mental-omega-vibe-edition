@@ -44,13 +44,20 @@ def delayed_match(ports, reorder_load=False, outage=0):
             nonlocal interrupted, resume, replay, ack
             pending = []
             held = [None, None]
+            late_updates = set()
             jitter = [random.Random(p) for p in ports]
             try:
                 while not stopped.is_set():
                     now = time.monotonic()
                     while pending and pending[0][0] <= now:
-                        _, i, _, data, start = heappop(pending)
-                        sockets[1-i].sendto(data, clients[1-i])
+                        _, i, serial, data, start = heappop(pending)
+                        if sockets[1-i].sendto(data, clients[1-i]) != len(data):
+                            raise OSError('Incomplete loopback datagram')
+                        # A scheduled progress update can still be lost on shutdown.
+                        # Count only packets actually sent after their completion update.
+                        if (i, serial) in late_updates:
+                            late_updates.remove((i, serial))
+                            reordered[i] += 1
                         if interrupted and start >= resume:
                             if i == 0 and not replay and data == interrupted:
                                 replay = time.monotonic()
@@ -81,6 +88,7 @@ def delayed_match(ports, reorder_load=False, outage=0):
                                 lost[source] += 1
                                 dropped[source] += 1
                             pending.clear()
+                            late_updates.clear()
                             held = [None, None]
                         if start < resume:
                             lost[i] += 1
@@ -101,9 +109,9 @@ def delayed_match(ports, reorder_load=False, outage=0):
                                 held[i] = (due, i, received[i], data, start)
                                 continue
                             if data[42] == 0 and held[i] is not None:
+                                late_updates.add((i, held[i][2]))
                                 heappush(pending, (due + .012, *held[i][1:]))
                                 held[i] = None
-                                reordered[i] += 1
                         heappush(pending, (due, i, received[i], data, start))
             except Exception as exc:
                 errors.append(exc)
@@ -119,7 +127,7 @@ def delayed_match(ports, reorder_load=False, outage=0):
                 raise errors[0]
             for i, name in enumerate(('Alpha', 'Bravo')):
                 avg = delay_sum[i] * 1000 / max(1, sent[i])
-                print(f'Simulated {name} outbound, sent {sent[i]}, dropped {dropped[i]}, '
+                print(f'Simulated {name} outbound, sent {sent[i]}, periodic drops {dropped[i]-lost[i]}, '
                       f'mean local delay {avg:.1f} ms')
                 if reorder_load:
                     print(f'Reordered {name} loading updates {reordered[i]}')
@@ -133,7 +141,7 @@ def delayed_match(ports, reorder_load=False, outage=0):
                 raise AssertionError('Missing identical Alpha retransmission or matching Bravo ACK')
             print(f'PASS outage {outage:g} s, Alpha packet {int.from_bytes(interrupted[44:48], "little")} '
                   f'retransmitted unchanged after {replay-resume:.3f} s, Bravo ACK after {ack-resume:.3f} s')
-        if not all(dropped):
-            raise AssertionError('Too few packets to test packet loss in both directions')
+        if not all(total > blocked for total, blocked in zip(dropped, lost)):
+            raise AssertionError('Expected periodic packet loss outside the outage in both directions')
         if reorder_load and not all(reordered):
             raise AssertionError('Expected a reordered progress message in each direction')

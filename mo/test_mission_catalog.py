@@ -3,7 +3,7 @@
 
 Use MO_TEST_APP to choose an installed bundle. Set MO_FRAMES to at least 120 to
 select a longer run. The default uses one worker. Each
-mission gets a separate process, home, write directory and log. Set MO_ONLY
+mission gets a separate process, temporary profile and retained log. Set MO_ONLY
 to a comma-separated list of battle IDs to exercise a subset. This checks
 initial load and progression only. It cannot establish campaign completion.
 """
@@ -16,7 +16,8 @@ import re
 import subprocess
 import tempfile
 import time
-from solo_app import selected_app
+from solo_app import catalog_errors, selected_app
+from vibe39.game_session import one_match
 
 here=Path(__file__).resolve().parent
 if not __debug__:
@@ -74,39 +75,28 @@ def run(item):
     folder.mkdir()
     script=folder/'play.script'
     script.write_text(f'{frames+2} quit\n')
-    env={'PATH':'/usr/bin:/bin:/usr/sbin:/sbin','TMPDIR':str(folder),'MO_ACTION_LOG':'1'}
+    env={'PATH':'/usr/bin:/bin:/usr/sbin:/sbin','MO_ACTION_LOG':'1'}
     if batch:env['MO_TEST_RENDER_BATCH']='1'
-    env.update(HOME=str(folder),SDL_VIDEO_DRIVER='dummy',SDL_AUDIO_DRIVER='dummy',
+    env.update(SDL_VIDEO_DRIVER='dummy',SDL_AUDIO_DRIVER='dummy',
         RA2_NATIVE_MOVIE_SKIP='1',RA2_NATIVE_IGNORE_FOCUS='1',RA2_NATIVE_CRASH_TRACE='1',
         RA2_NATIVE_SOAK_SPEED='0',RA2_NATIVE_SOAK='120',MO_SPREAD_LOG='1',RA2_NATIVE_UNCAPPED='1',
         RA2_NATIVE_ORDERS='; '.join(f'{frame} rects' for frame in checkpoints),MO_MISSION_ID=key,MO_DIFFICULTY=str(level))
-    with (folder/'run.log').open('w') as log:
+    # Keep the log and input script. Release this mission's saves and caches
+    # before starting another, even if the child times out or exits abnormally.
+    with tempfile.TemporaryDirectory(dir=folder) as profile, (folder/'run.log').open('w') as log:
+        env.update(HOME=profile,TMPDIR=profile)
         try:
-            p=subprocess.run([exe,'--data-dir',game,'--write-dir='+str(folder/'w'),
+            p=subprocess.run([exe,'--data-dir',game,'--write-dir='+str(Path(profile)/'w'),
                 '--input-script='+str(script),'--run-to=never',f'--run-seconds={limit}',
                 '--game-args=-noaudio -CD.'],env=env,cwd='/',stdout=log,
                 stderr=subprocess.STDOUT,timeout=limit+18)
         except subprocess.TimeoutExpired:
             return f'timeout after {limit+18} seconds'
     s=(folder/'run.log').read_text(errors='replace')
-    errors=[]
-    if f'mo-level player {level} cpu {2-level}' not in s:
-        errors.append('incorrect campaign difficulty')
-    if 'mo-airburst' in s:
-        errors.append('unresolved airburst weapon')
-    found=re.findall(r'^scenario: starting (\S+)',s,re.M)
-    if not found or found[0].upper()!=scenario:
-        errors.append('expected '+scenario+' got '+str(found))
-    for frame in checkpoints:
-        if f'harness-order {frame} rects: 1' not in s: errors.append(f'missing frame {frame}')
-    if p.returncode:errors.append('exit '+str(p.returncode))
-    if 'host: quit requested' not in s or 'host: quitting' not in s:errors.append('no scripted exit')
-    fault=re.search(r'^.*(?:signal \d+|unrecovered|assertion failed|fatal error).*$',s,re.M|re.I)
-    if fault: errors.append(fault.group(0)[:140])
-    return ', '.join(errors)
+    return ', '.join(catalog_errors(s,scenario,level,checkpoints,p.returncode))
 
 failed=[]
-with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
+with one_match(), concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
     jobs={pool.submit(run,item):item for item in entries}
     for i,future in enumerate(concurrent.futures.as_completed(jobs),1):
         key,title=jobs[future]

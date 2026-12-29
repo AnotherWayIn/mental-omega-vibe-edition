@@ -15,16 +15,16 @@
     std::exit(1); \
 } } while (0)
 
-enum class Fault { none, create, write, flush, sync, close, publish };
+enum class Fault { none, create, write, flush, sync, close, publish, fullOnWrite, fullOnSync };
 static Fault fault;
 static unsigned writes, closes, renames;
 static FILE *writer;
 
-static bool fail_once(Fault at)
+static bool fail_once(Fault at, int error = EIO)
 {
     if (fault != at) return false;
     fault = Fault::none;
-    errno = EIO;
+    errno = error;
     return true;
 }
 static int test_mkstemp(char *path) { return fail_once(Fault::create) ? -1 : mkstemp(path); }
@@ -32,10 +32,16 @@ static size_t test_fwrite(const void *p, size_t size, size_t n, FILE *f)
 {
     ++writes;
     writer = f;
+    if (fail_once(Fault::fullOnWrite, ENOSPC)) return 0;
     return fwrite(p, size, fail_once(Fault::write) ? n / 2 : n, f);
 }
 static int test_fflush(FILE *f) { return fail_once(Fault::flush) ? EOF : fflush(f); }
-static int test_fsync(int fd) { return fail_once(Fault::sync) ? -1 : fsync(fd); }
+static int test_fsync(int fd)
+{
+    // Buffered writes may succeed before the filesystem reports a full disk.
+    if (fail_once(Fault::fullOnSync, ENOSPC) || fail_once(Fault::sync)) return -1;
+    return fsync(fd);
+}
 static int test_fclose(FILE *f)
 {
     if (f != writer) return fclose(f);
@@ -206,7 +212,8 @@ static void failures(const Bytes &old)
     CHECK(writes == started);
     check_disk(old);
 
-    for (Fault error : {Fault::create, Fault::write, Fault::flush, Fault::sync, Fault::close, Fault::publish}) {
+    for (Fault error : {Fault::create, Fault::write, Fault::flush, Fault::sync, Fault::close,
+                        Fault::publish, Fault::fullOnWrite, Fault::fullOnSync}) {
         s = stage('Z');
         auto *last = metadata(s, 'Z');
         fault = error;
@@ -240,7 +247,8 @@ static void exercise(bool legacy)
     put(s, "CONTENTS", {0xff}); // post-commit edits need another explicit commit
     CHECK(s->Release() == 0 && renames == published + 1);
     roundtrip('B', legacy);
-    std::cout << (legacy ? "RA2NSTG2" : "CFB") << " save, load, overwrite, rollback and late release passed\n";
+    std::cout << (legacy ? "RA2NSTG2" : "CFB")
+              << " save, load, overwrite, full disk, rollback and late release passed\n";
 }
 
 static void guards()

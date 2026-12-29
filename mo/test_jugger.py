@@ -14,30 +14,15 @@ import subprocess
 import tempfile
 import shutil
 
-from content import Mix, data as original
+from solo_app import check_campaign, selected_app
 
 
 here = Path(__file__).resolve().parent
-app = here.parents[1] / 'Mental Omega Native.app/Contents'
+app = selected_app()/'Contents'
 
 
 def check_assets(game):
-    # The same mission exists in more than one expansion. Check the highest
-    # priority version, including any potential loose map override.
-    if any(p.name.lower() == 'sjugger.map' for p in game.iterdir()):
-        raise ValueError('Loose map override in test data')
-    for path in sorted(game.glob('expandmd*.mix'), reverse=True):
-        scenario = Mix(path).get('SJUGGER.MAP')
-        if scenario:
-            if scenario != original('SJUGGER.MAP'):
-                raise ValueError('Unexpected SJUGGER.MAP in ' + str(path))
-            print('SJUGGER.MAP', path.name, 'SHA-256', sha256(scenario).hexdigest())
-            break
-    else:
-        raise ValueError('No Juggernaut expansion data')
-    for name in ['rules', 'ai', 'art']:
-        if (game / (name+'md.ini')).read_bytes() != original(name+'mo.ini'):
-            raise ValueError('Unexpected game data for ' + name)
+    print('SJUGGER.MAP SHA-256', check_campaign(game, 'SJUGGER'))
 
 
 def strategy():

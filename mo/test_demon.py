@@ -14,31 +14,14 @@ import json
 import re
 import subprocess
 import tempfile
+from solo_app import check_campaign, selected_app
 
 here = Path(__file__).resolve().parent
-app = here.parents[1] / 'Mental Omega Native.app' / 'Contents'
+app = selected_app()/'Contents'
 
 
 def check_assets(game):
-    """Check that the copy being exercised matches the local mission and rules."""
-    from content import Mix, data
-
-    if any(p.name.lower() == 'ademon.map' for p in game.iterdir()):
-        raise ValueError('Loose override of Digital Demon')
-    archive_paths = sorted(game.glob('expandmd*.mix'), reverse=True)
-    for path in archive_paths:
-        scenario = Mix(path).get('ADEMON.MAP')
-        if scenario is None:
-            continue
-        if scenario != data('ADEMON.MAP'):
-            raise ValueError('Digital Demon differs from local original in ' + path.name)
-        print(path.name, 'ADEMON.MAP SHA-256', hashlib.sha256(scenario).hexdigest())
-        break
-    else:
-        raise ValueError('ADEMON.MAP missing from expansion archives')
-    for name in ('rules', 'art', 'ai'):
-        if (game / (name+'md.ini')).read_bytes() != data(name+'mo.ini'):
-            raise ValueError('Original data check failed for ' + name)
+    print('ADEMON.MAP SHA-256', check_campaign(game, 'ADEMON'))
 
 
 def player_orders():
