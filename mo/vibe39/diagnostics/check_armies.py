@@ -4,22 +4,53 @@
 Run large_lan.py --check separately for timing, player delivery and chat.
 This check describes observed forces, not every order an AI might have made.
 """
-from collections import Counter
+from collections import Counter, defaultdict
 from configparser import ConfigParser
 import argparse
 import json
 from pathlib import Path
 import re
-import sys
+import os
 
 from large_lan import released_pair, trial_pair, HERE, INDEX, MAP, PLAYERS, SIDES, OTHER_SIDES, snapshots
-sys.path.insert(0, str(HERE/'tech_audit'))
-from reference import SIDES as COUNTRIES, YARDS, parse
+COUNTRIES = ('United States', 'European Alliance', 'Pacific Front',
+             'Russia', 'Latin Confederation', 'China',
+             'PsiCorps', 'Scorpion Cell', 'Headquarters',
+             'Haihead', 'Wings of Coronia', 'Last Bastion')
+YARDS = ('GACNST', 'NACNST', 'YACNST', 'FACNST')
 
 ECONOMY = (('GAPILE', 'GAPOWR', 'GAREFN', 'CMIN'),
            ('NAHAND', 'NAPOWR', 'NAREFN', 'HARV'),
            ('YABRCK', 'YAPOWR', 'YARIREFN', 'YMIN'),
            ('FABARR', 'FATRAP', 'FAREFN', 'NMIN'))
+
+
+def tech_entries(public):
+    """Use the offline release guide. Parse only its JSON data, without running scripts."""
+    guide = Path(os.environ.get('VIBE_TECH_GUIDE') or public / 'Vibe Edition - Tech Era Guide.html').expanduser()
+    if not guide.is_file():
+        raise ValueError('Set VIBE_TECH_GUIDE to the local Vibe Edition Tech Era Guide HTML file.')
+    _, marker, data = guide.read_text(encoding='utf-8').partition('window.vibeTechReference=')
+    if not marker:
+        raise ValueError('The selected guide does not contain the tech reference.')
+    entries, _ = json.JSONDecoder().raw_decode(data.lstrip())
+    if not isinstance(entries, list) or any(
+            not isinstance(r, dict) or not {'faction', 'level', 'id', 'supers'} <= r.keys() for r in entries):
+        raise ValueError('Unexpected tech reference format.')
+    return entries
+
+
+def parse(path):
+    data = defaultdict(dict)
+    section = None
+    for raw in path.read_bytes().removeprefix(b'\xef\xbb\xbf').decode('latin1').splitlines():
+        s = raw.partition(';')[0].strip().upper()
+        if s.startswith('[') and s.endswith(']'):
+            section = s[1:-1].strip()
+        elif section and '=' in s:
+            key, val = s.split('=', 1)
+            data[section][key.strip()] = val.strip()
+    return data
 
 
 def alternate_forms(rules):
@@ -113,7 +144,7 @@ def check(report, level, frames, trial_stage=None, *, sides=SIDES):
                 f'{player} exe {exe} sha256 {digest}']
         public = apps[1].parent
         print('Verified both isolated trial executables',trial_stage)
-    entries = json.loads((HERE/'tech_audit/reference.json').read_text())
+    entries = tech_entries(public)
     caps = {(r['faction'], r['id']): r['level'] for r in entries}
     needs_switch = {(r['faction'], r['id']) for r in entries if r['supers']}
     assert len(needs_switch)==34
@@ -160,7 +191,7 @@ def check(report, level, frames, trial_stage=None, *, sides=SIDES):
     flags = []
     opening = dict(copies[0])
     for slot,country in enumerate(sides,2):
-        faction = COUNTRIES[country][1]
+        faction = COUNTRIES[country]
         basics = ECONOMY[country//3]
         # A starting MCV is a grant. Verify it becomes this house's yard in
         # the same location before excluding that one observation. Further

@@ -1,14 +1,30 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Apply native MO engine extensions through the upstream source generator."""
+"""Regenerate only the Mental Omega rule block. Pass --check for a read-only comparison."""
 from pathlib import Path
+import argparse
 import json
+import tempfile
+from content import check_rule_inputs
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--check', action='store_true', help='Compare the generated rules without writing files')
+args = parser.parse_args()
 p=Path('yr/fixups.json')
-j=json.loads(p.read_text())
+if p.resolve() != Path(__file__).resolve().parents[1] / 'yr/fixups.json':
+    raise SystemExit('Run python3 -B mo/extend.py from the root of the checkout.')
+check_rule_inputs()
+original = p.read_bytes()
+j=json.loads(original)
 rows=j['fixups']
-rows[:]=[r for r in rows if not r.get("why","").startswith("Mental Omega 3.3.6: ")]
+prefix = 'Mental Omega 3.3.6: '
+# The manually maintained sidebar patches must run after the generated rules.
+indices = [i for i, row in enumerate(rows) if row.get('why', '').startswith(prefix)]
+if not indices or indices != list(range(indices[0], indices[-1] + 1)):
+    raise SystemExit('Expected one contiguous block of generated Mental Omega rules. No files changed.')
+generated = []
 def change(file,old,new,why):
-    item={'file':file,'old':old,'new':new,'why':'Mental Omega 3.3.6: '+why}
-    if item not in rows:rows.append(item)
+    item={'file':file,'old':old,'new':new,'why':prefix+why}
+    if item not in generated:generated.append(item)
 for table in ['ChargerBarrels','ChargerTurrets']:
     change('hdr/objtype.h',table+'[18]',table+'[64]','the largest vehicle has 56 turret slots.')
 change('src/objtype.cpp','index < 18;', 'index < 64;', 'initialize and release all turret and barrel slots.')
@@ -138,4 +154,18 @@ import islands39
 islands39.integrate(change)
 import catalog39
 catalog39.integrate(change)
-p.write_text(json.dumps(j,indent=1,ensure_ascii=False)+'\n')
+rows[indices[0]:indices[-1]+1] = generated
+result = (json.dumps(j, indent=1, ensure_ascii=False) + '\n').encode('utf-8')
+if result == original:
+    print(f'Verified {len(generated)} generated rules. {p} is unchanged.')
+elif args.check:
+    raise SystemExit(f'{p} differs from the generator output. No files changed.')
+else:
+    with tempfile.TemporaryDirectory(dir=p.parent) as folder:
+        candidate = Path(folder) / p.name
+        candidate.write_bytes(result)
+        candidate.chmod(p.stat().st_mode & 0o777)
+        if p.read_bytes() != original:
+            raise SystemExit(f'{p} changed during generation. No files replaced.')
+        candidate.replace(p)
+    print(f'Updated {len(generated)} generated rules in {p}.')

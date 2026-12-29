@@ -1,11 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Build native occupancy and exit lists from the private edition's art registry."""
-from pathlib import Path
+"""Build native occupancy and exit lists from the installed app's art registry."""
 import re
-here=Path(__file__).resolve().parent
+from content import fragment, staged
 
 def definitions():
-    data=(here/'Game/artmd.ini').read_text('latin1')
+    data=(staged/'artmd.ini').read_text('latin1')
     for key,body in re.findall(r'^\[([\w.]+)\][ \t]*\n(.*?)(?=^\[|\Z)',data,re.S|re.M):
         if not re.search(r'^Foundation\s*=\s*Custom\b',body,re.M|re.I):continue
         values={k.lower():v.split(';')[0].strip() for k,v in re.findall(r'^([\w.]+)[ \t]*=[ \t]*(.*)$',body,re.M)}
@@ -28,7 +27,7 @@ def integrate(change):
     def enc(points):
         return '{'+','.join(str(i) for pt in points for i in pt)+'}'
     rows=['{"%s",%d,%d,%d,%d,%s,%s}'%(k,w,h,len(occ),len(edge),enc(occ),enc(edge)) for k,w,h,occ,edge in defs]
-    code=(here/'foundations.inc').read_text().replace('/* MO_TABLE */',',\n'.join(rows))
+    code=fragment('foundations.inc').replace('/* MO_TABLE */',',\n'.join(rows))
     def patch(old,new,why):
         change('src/builtype.cpp',old,new,why)
     marker='Cell const * BuildingTypeClass::Occupy_List(bool placement) const'
@@ -44,7 +43,7 @@ def integrate(change):
     for n in (50,120):
         change('src/display.cpp','static Cell _list[%d];'%n,'static Cell _list[121];',
                'reserve a terminator after the largest custom placement foundation.')
-    change('src/radar.cpp','return(Foundation[btype->Size]);',(here/'radar_footprint.inc').read_text(),'draw custom structures at the correct scale on the radar.')
+    change('src/radar.cpp','return(Foundation[btype->Size]);',fragment('radar_footprint.inc'),'draw custom structures at the correct scale on the radar.')
     marker='bool moLoaded = Get_All(stream, false);'
     change('src/saveload.cpp',marker,'''extern bool MO_LegacyFootprints;
     IStreamPtr moSavedShapes;

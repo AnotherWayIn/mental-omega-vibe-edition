@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Pace the Mac LAN simulation without changing any synchronized game state."""
-from pathlib import Path
+from content import fragment
 
 
 def integrate(change):
     loop='src/mainloop.cpp'
     anchor='bool Main_Loop(void)\n{'
-    code=Path(__file__).with_suffix('.inc').read_text()
+    code=fragment('lan_pacing.inc')
     change(loop,anchor,code+'\n'+anchor,'track the native LAN clock separately from the single-player renderer.')
     anchor='while (!GameInFocus) {'
     change(loop,anchor,'''#if defined(__APPLE__)

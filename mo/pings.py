@@ -1,11 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Private two-Mac map signals. The simulation and saved object layouts are untouched."""
-from pathlib import Path
+from content import fragment
 
 def integrate(change):
-    root=Path(__file__).resolve().parent
     old='extern bool UserInputLocked;'
-    change('src/mainloop.cpp',old,old+'\n'+(root/'pings.inc').read_text(),
+    change('src/mainloop.cpp',old,old+'\n'+fragment('pings.inc'),
            'store short-lived attack, defend and help markers outside the simulation.')
     old='if (!Session.Play) {\n\t\tif (SpecialDialog == 0 && GameInFocus) {'
     change('src/mainloop.cpp',old,'MO_PingUpdate();\n\t'+old,

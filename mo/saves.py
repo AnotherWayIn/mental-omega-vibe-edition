@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Keep the MO native object stream separate from incompatible YR and preview saves."""
+from content import fragment
 
 # "MO", native schema 4, revision 1. Bump on incompatible object changes.
 VERSION=0x4d4f0401
@@ -152,8 +153,7 @@ static unsigned char moLoadRandom[sizeof(Scen->RandomNumber)];
         Passability=moSavedPassability;''',
         'preserve wall and terrain passability for subsequent destruction and pathfinding updates.')
 
-    from pathlib import Path
-    routes=Path(__file__).with_name('routes.inc').read_text()
+    routes=fragment('routes.inc')
     marker='bool Put_All(IStream * stream, int save_net);'
     change('src/saveload.cpp',marker,routes+'\n'+marker,
            'keep ordered hierarchical movement edges in an optional native save stream.')
@@ -178,7 +178,7 @@ static unsigned char moLoadRandom[sizeof(Scen->RandomNumber)];
             return slot>0 && slot<=ActiveCount ? Heap[slot] : NULL;
         }''','allow reading active nodes in heap order without changing storage or queue priorities.')
     marker='bool Put_All(IStream * stream, int save_net);'
-    change('src/saveload.cpp',marker,Path(__file__).with_name('ore.inc').read_text()+'\n'+marker,
+    change('src/saveload.cpp',marker,fragment('ore.inc')+'\n'+marker,
            'store the current ore spread and growth queues with no raw pointers.')
     marker='if (!result || !MO_RouteState(storage,true)) return false;'
     change('src/saveload.cpp',marker,marker+'\n    if (!MO_OreState(storage,true)) return false;',

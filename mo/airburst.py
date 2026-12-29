@@ -2,13 +2,15 @@
 """Ares AirburstSpread and Splits from the campaign INI stack."""
 from pathlib import Path
 
+from content import fragment
+
 def integrate(change):
     for marker,fn in [('void MO_ResetSupers() {','MO_ResetBursts(); MO_ResetBursts();'),
                       ('void MO_ReadSupers(CCINIClass &ini) {','MO_ReadBursts(CCINIClass &); MO_ReadBursts(ini);')]:
         change('src/super.cpp',marker,marker+'\n    extern void '+fn,
                'rebuild projectile parameters on both fresh launches and save loads.')
     marker='void BulletClass::Detonate(Coord const & coord)'
-    change('src/bullet.cpp',marker,Path(__file__).with_suffix('.inc').read_text()+marker,
+    change('src/bullet.cpp',marker,fragment('airburst.inc')+marker,
            'read blast radii, splitting and retargeting from standard and mission projectiles.')
     src=Path('vendor/ra2-decomp/src/bullet.cpp').read_text('latin1')
     start=src.index('BulletTypeClass const * btype = weapon->Bullet;',src.index(marker))

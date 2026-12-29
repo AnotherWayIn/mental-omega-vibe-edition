@@ -1,11 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Generate the multiplayer mission setup directly from the local 3.3.6 client data."""
-from pathlib import Path, PureWindowsPath
+from pathlib import PureWindowsPath
 from configparser import ConfigParser
 import re
-
-
-SOURCE = Path(__file__).resolve().parents[2] / 'Mental Omega/Game'
+from content import fragment, game as SOURCE
 
 
 def _allowed(section, field, limit):
@@ -124,7 +122,7 @@ def integrate(change):
            'ignore previous AI selections for maps whose opponents come from the mission.')
     unit = 'src/scenario.cpp'
     anchor = 'void Create_Units(bool official);'
-    code = Path(__file__).with_suffix('.inc').read_text().replace('// MISSION_TABLE', _missions())
+    code = fragment('map_special37.inc').replace('// MISSION_TABLE', _missions())
     code = code.replace('// MINOR_SW', _forced_code('SWMinor.ini'))
     code = code.replace('// NO_SW', _forced_code('SWNone.ini'))
     code = code.replace('// NO_NAVAL', _forced_code('Naval Combat.ini'))

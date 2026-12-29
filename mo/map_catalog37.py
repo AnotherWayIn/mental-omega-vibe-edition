@@ -3,9 +3,9 @@
 from pathlib import Path, PureWindowsPath
 import configparser
 import re, shutil
+from content import game as source
 
 here=Path(__file__).resolve().parent
-source=here.parents[1]/'Mental Omega/Game'
 folder=here/'lan37/mapdata'
 ids={'Standard':1,'Free for All':2,'Co-Op Easy':3,'Unholy Alliance':4,
      'No Bases':5,'Tech Share':6,'Infantry Only':7,'Ultimate Alliance':8,'No Defenses':9,

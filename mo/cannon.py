@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Attach Ares firing phases to the engine's serialized building mission."""
-from pathlib import Path
+from content import fragment
 
 
 def integrate(change):
@@ -24,9 +24,9 @@ def integrate(change):
         def.randomOnly=ini.Get_Bool(key,"HunterSeeker.RandomOnly",def.randomOnly);''',
         'allow a cannon to customize the flash and delay independently of its superweapon timer.')
     old='static bool MO_Cannon(SuperClass *sw,Cell cell,bool commit) {'
-    edit(old,Path(__file__).with_suffix('.inc').read_text()+old,
+    edit(old,fragment('cannon.inc')+old,
         'rotate turrets, charge, and launch real projectiles including airburst or chained payloads.')
-    text=Path(__file__).with_name('powers.inc').read_text()
+    text=fragment('powers.inc')
     start=text.index('            if (d.self || w->Bullet->IsInvisible)')
     end=text.index('            if (++fired',start)
     edit(text[start:end],'''            if (d.self) {

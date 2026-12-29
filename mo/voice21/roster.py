@@ -17,9 +17,10 @@ import re
 import sys
 
 HERE = Path(__file__).resolve().parent
-DEFAULT_GAME = HERE.parents[2] / 'Mental Omega Native.app/Contents/Resources/Game'
 sys.path.insert(0, str(HERE.parent))
 from content import Mix
+from solo_app import selected_app
+DEFAULT_GAME = selected_app() / 'Contents/Resources/Game'
 
 KINDS = {'INFANTRYTYPES': 'infantry', 'VEHICLETYPES': 'vehicle',
          'AIRCRAFTTYPES': 'aircraft', 'BUILDINGTYPES': 'building'}

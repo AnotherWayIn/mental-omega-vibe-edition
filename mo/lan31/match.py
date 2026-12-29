@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Play a Lost Alley match on loopback using the real lobby and two isolated profiles.
 
-From NativeRetail, run ../.native-tools/bin/python -B mo/lan31/match.py --lan
+From the checkout, run python3 -B mo/lan31/match.py --lan --app "$MO_TEST_APP"
 Use build 31 or later with a dedicated test port range. Both instances
 use the LAN transport, including discovery. No relay or live invite is used.
 """
 from pathlib import Path
-import sys, argparse, re, tempfile, time, hashlib, subprocess
+import sys, argparse, re, tempfile, time, hashlib, subprocess, os
 here=Path(__file__).resolve().parent
 project=here.parents[1]
 sys.path.insert(0,str(project/'yr/tests'))
@@ -107,7 +107,7 @@ def verify(profile,frames):
 
 def run():
     parser=argparse.ArgumentParser()
-    parser.add_argument('--app',type=Path,default=project.parent/'Mental Omega Native.app')
+    parser.add_argument('--app',type=Path,default=os.environ.get('MO_TEST_APP') or project.parent/'Mental Omega Vibe Edition.app')
     parser.add_argument('--frames',type=int,default=2200)
     parser.add_argument('--port',type=int,default=29566)
     parser.add_argument('--timeout',type=int,default=405)

@@ -20,6 +20,12 @@ __pycache__/
 
 # Keep generated releases, machine settings and runtime data out of this source tree.
 *.app/
+*.bundle
+*.xcarchive/
+*.xcuserstate
+xcuserdata/
+.pytest_cache/
+*.trace/
 *.dmg
 *.pkg
 *.zip
@@ -38,6 +44,7 @@ __pycache__/
 *.cer
 *.p12
 *.pfx
+*.p8
 *.pem
 *.key
 .env
@@ -100,6 +107,7 @@ __pycache__/
 /mo/gardener-*/
 /mo/campaign-run-*/
 /mo/graphics19/run-*/
+/mo/lan37/mapdata/
 /mo/vibe39/diagnostics/visibility-*/
 /mo/vibe39/diagnostics/menu-resume-*/
 **/.test-match.lock

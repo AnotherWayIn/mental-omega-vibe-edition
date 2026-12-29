@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Use the synchronized scenario RNG for target selection and re-acquisition."""
-from pathlib import Path
+from content import fragment
 
 
 def integrate(change):
-    source=Path(__file__).with_name('powers.inc').read_text()
+    source=fragment('powers.inc')
     old=source[source.index('static TechnoClass *MO_Victim'):source.index('static bool MO_SendSeekers')]
     change('src/super.cpp',old,'''#include "session.h"
 static bool MO_Seekable(TechnoClass *t,HouseClass *h, MOSuperDefinition const &d) {

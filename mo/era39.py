@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Bind the lobby's tech setting to the engine's existing level checks."""
 from pathlib import Path
+from content import fragment, staged
 from map_special37 import _forced_code
 from voice21.roster import parse
 
@@ -8,7 +9,7 @@ from voice21.roster import parse
 def _aliases():
     # The game uses -1 to hide AI-only duplicates and deployed forms from
     # human sidebars. Their real tier is stored on the player-facing type.
-    rules=parse(Path(__file__).with_name('Game').joinpath('rulesmd.ini').read_bytes())
+    rules=parse((staged/'rulesmd.ini').read_bytes())
     yards=set(rules['AI']['BUILDCONST'].split(','))
     lines=[]
     for name in sorted(set(rules['BUILDINGTYPES'].values())-yards):
@@ -27,7 +28,7 @@ def integrate(change):
         change('src/'+unit+'.cpp',old,old+'\n'+extra,why)
     unit='src/session.cpp'
     openfn='void SessionOptionsClass::Read(CCINIClass & ini, char const * section, int default_slot, int default_first_slot)'
-    change(unit,openfn,Path(__file__).with_suffix('.inc').read_text()+'\n'+openfn,
+    change(unit,openfn,fragment('era39.inc')+'\n'+openfn,
            'keep solo, host and remote tech choices distinct without changing the save format.')
     after('session','LAN.Read(INI_RA2MD, "LAN", 2, 2);','''    moSoloLevel=MO_ValidLevel(INI_RA2MD.Get_Int("Skirmish","TechLevel",10));
     moHostedLevel=MO_ValidLevel(INI_RA2MD.Get_Int("LAN","TechLevel",10));''',
@@ -55,7 +56,7 @@ def integrate(change):
     # Generated units only search the emulated SDK. Embed the same
     # declaration used by SDL without mixing the two header search paths.
     api=Path('port/include/mo_lobby.hpp').read_text().replace('#pragma once','')
-    view=Path(__file__).with_name('ready39.inc').read_text().replace('#include "mo_lobby.hpp"',api)
+    view=fragment('ready39.inc').replace('#include "mo_lobby.hpp"',api)
     change('src/netshare.cpp',marker,view+'\n'+marker,
            'expose the existing live LAN ready lights to the high-resolution menu.')
     marker=r'StringTable::LoadString("GUI:HostGameStartJoiner", NULL, "D:\\ra2mdpost\\netdlg2.cpp", 0x14b4)'

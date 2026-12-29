@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Extensions for the support powers used in the supplied campaign data."""
-from pathlib import Path
+from content import fragment
 
 
 def integrate(change):
@@ -41,7 +41,7 @@ def integrate(change):
         def.altitude=ini.Get_Int(key,"SW.AnimationHeight",def.altitude);
         def.minimum=ini.Get_Float(key,"SW.RangeMinimum",def.minimum);
         if (def.para) MO_ReadPara(ini,key,s);''','read mission-specific targeting, price, effect, launch site and payload settings.')
-    code=Path(__file__).with_suffix('.inc').read_text()
+    code=fragment('powers.inc')
     edit('void MO_ReadSupers(CCINIClass &ini) {',code.split('// ---- dispatch')[0]+'''
 void MO_ReadSupers(CCINIClass &ini) {
     MO_ReadRadii(ini);''','load side-specific paradrop manifests and targeting radii before dispatch.')

@@ -14,7 +14,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from check_armies import ownership, alternate_forms, order_restrictions
+from check_armies import ownership, alternate_forms, order_restrictions, tech_entries
 from check_screen import check, locked, timer_warning
 from check_series import check_environment, check_samples, clock_gap
 from large_lan import (Unit, presentations, verify_graphics, PLAYERS, DEFEND, SIDES, OTHER_SIDES, setup,
@@ -491,6 +491,23 @@ class ReportTests(unittest.TestCase):
         self.assertFalse(counters([self.row, self.start, self.row[:-1]+b'?', self.row+b' address',
                                    self.row.replace(b'target 20',b'target 0'),
                                    self.row.replace(b'19.00',b'NaN'), b'mo-lan: frame 1']))
+
+
+class TechGuideTests(unittest.TestCase):
+    def test_read_json_only(self):
+        entry = dict(faction='China', level=2, id='EXAMPLE', supers=False)
+        with tempfile.TemporaryDirectory() as folder:
+            guide = Path(folder) / 'guide.html'
+            guide.write_text('<script>window.vibeTechReference= ' + json.dumps([entry]) +
+                             '; throw new Error("ignore this script")</script>', encoding='utf-8')
+            with patch.dict('os.environ', VIBE_TECH_GUIDE=str(guide)):
+                self.assertEqual(tech_entries(Path(folder)), [entry])
+                guide.write_text('window.vibeTechReference=[{}]', encoding='utf-8')
+                with self.assertRaises(ValueError):
+                    tech_entries(Path(folder))
+                guide.unlink()
+                with self.assertRaisesRegex(ValueError, 'VIBE_TECH_GUIDE'):
+                    tech_entries(Path(folder))
 
 
 class AlternateFormTests(unittest.TestCase):

@@ -4,7 +4,7 @@
 Use local map teams. They go through the normal ownership, zone, production,
 credit and recruitment checks and cannot affect a subsequent land match.
 """
-from pathlib import Path
+from content import fragment
 
 
 def integrate(change):
@@ -77,7 +77,7 @@ def integrate(change):
     # here, never the group's boarding destination or returning transport.
     unit = 'src/team.cpp'
     marker = 'void TeamClass::TMission_LOAD(TeamMissionClass * mission, bool)\n{'
-    helper = Path(__file__).with_name('landing39.inc').read_text()
+    helper = fragment('landing39.inc')
     change(unit,marker,helper+'\n'+marker.replace('bool)','bool entering)')+'''
     const bool landing=MO_LandingOrder(Class);
     if (landing && entering) TimeOut=50*TICKS_PER_SECOND;''',

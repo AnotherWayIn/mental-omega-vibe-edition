@@ -2,9 +2,29 @@
 """Read ordinary uncompressed Mental Omega MIX entries by their Westwood file names."""
 from pathlib import Path
 from functools import cache
+import os
 import zlib,struct
 here=Path(__file__).resolve().parent
-game=here.parents[1]/'Mental Omega'/'Game'
+# The original 3.3.6 data supplies the multiplayer metadata. The Mac app
+# supplies the staged rule files. Neither belongs in the source checkout.
+game = Path(os.environ.get('MO_SOURCE_GAME') or here.parents[1]/'Mental Omega/Game').expanduser().resolve()
+staged = (Path(os.environ['MO_TEST_APP']).expanduser().resolve() / 'Contents/Resources/Game'
+          if os.environ.get('MO_TEST_APP') else here/'Game')
+
+def fragment(name):
+    """Read an inline template, keeping file metadata in its licensed source file."""
+    text = (here / name).read_text(encoding='utf-8')
+    return text.removeprefix('// SPDX-License-Identifier: GPL-3.0-or-later\n')
+
+def check_rule_inputs():
+    """Report missing inputs before the generator attempts to read any rules."""
+    if not (game/'INI/MentalOmegaMaps.ini').is_file() or not any(game.glob('expandmo*.mix')):
+        raise SystemExit('Set MO_SOURCE_GAME to your original 3.3.6 Game folder containing INI and expandmo*.mix.')
+    if not all((staged/name).is_file() for name in ('rulesmd.ini','artmd.ini')):
+        raise SystemExit('Set MO_TEST_APP to your Vibe Edition .app with the matching rules and artwork.')
+    if not all(data(name) for name in ('rulesmo.ini', 'battlemo.ini')):
+        raise SystemExit('Check MO_SOURCE_GAME. The required rulesmo.ini or battlemo.ini is missing.')
+
 def file_id(name):
     b=name.upper().encode('ascii')
     n=len(b)%4

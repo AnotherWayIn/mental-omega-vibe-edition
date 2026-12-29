@@ -3,7 +3,8 @@
 import sys,os,re,hashlib,subprocess,tempfile,concurrent.futures
 from pathlib import Path
 here=Path(__file__).resolve().parent
-app=Path(os.environ.get('TEST_APP',here.parents[2]/'Mental Omega Native.app')).resolve()/'Contents'
+app=Path(os.environ.get('TEST_APP') or os.environ.get('MO_TEST_APP') or
+         here.parents[2]/'Mental Omega Vibe Edition.app').expanduser().resolve()/'Contents'
 countries='UnitedStates Europeans Pacific USSR Latin Chinese PsiCorps ScorpionCell Headquaters Guild1 Guild2 Guild3'.split()
 assets=['AMCV GAPOWR GAPILE GAREFN GAWEAP E1','SMCV NAPOWR NAHAND NAREFN NAWEAP E2','PCV YAPOWR YABRCK YARIREFN YAWEAP INIT','FMCV FATRAP FABARR FAREFN FAWEAP KNIGHT']
 def run(i,mode='live',pages=None):
