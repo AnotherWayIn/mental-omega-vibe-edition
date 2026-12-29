@@ -43,6 +43,15 @@ SCENARIOS = {
     'AGARDENER': 'bbd07a9d8f3a367a2e9ab8fb7eef3d8ed1c2c5e67e86c40f59d444d6c013bca5',
     'SJUGGER': '3d3a3d5cfbc632ec478fa2247b486c61e5d2e805016a002d0464351df97c6e6b',
     'ADEMON': '2f64a3908b957c35627177d8c1e8d0e95c60944b9f44361fe48c4def77c57822',
+    'EREALITY': '7c1c7ff6b8f360426bf70c5c28db2efc77385c8a8fe920cc40f4face1e0ec9f9',
+    'EMIGDAL': '5779609b6a2b6a8d124960928b6d0b7e44a8e2bc5b9369c52cd4e6c9cfd56441',
+    'FCAPSULE': '84178d86e5ef93241980b9167297209edf6a1a0460b88a94a0a4a7d220a4ed6b',
+    'ETACI': 'a3f40b5fb0f2efc332e5399ccc708d3327f0c759294b10053fba5df7b5601790',
+    'SROAD': '93351dff6f18cb6f107fa0bd065b13a5c6e8c2b60a729256e099ea501aeadd83',
+    'AREDDAWN': 'e911e2bde0d52dafa9cf37abae01146752f572734b325519e9fee16aeeb0b182',
+    'SBLEED': '7eb76358e606c1f80521d4750fc565e55b179a1fb5795409805fb0b53f41a575',
+    'EPEACE': 'f8e4df65ca81437c8a4fa390e8c393de227b75702dfe2539ba4eafe26e22dd9c',
+    'FNOBODY': '419becab0151bb0dee50517d7760713976a292b538800e6d750075f7754a8e86',
 }
 CAMPAIGN_FILES = {
     'rulesmd.ini': '8607e14e36a3bfeef16427f739123605baa92d094b8370a5f47253dfda29b747',
@@ -97,6 +106,44 @@ def catalog_errors(trace, scenario, level, checkpoints, exit_code):
                       r'force-end:|mo-sync: state mismatch|^resume: loaded|^soak-end ).*$', trace, re.M | re.I)
     if fault:
         errors.append(fault.group(0)[:140])
+    return errors
+
+
+def blast_errors(trace, mission):
+    """Check the intended warhead and radius, independently of the opening checks."""
+    events = re.findall(r'^mo-spread f(\d+) (\S+) radius (\d+)$', trace, re.M)
+    if mission != 'FCAPSULE':
+        required = {
+            'EREALITY': {('60', 'SP_LibraHealWH', '20')},
+            'EMIGDAL': {('270', 'GanzirShieldWH', '66'), ('270', 'BabelShieldWH', '255')},
+        }[mission]
+        return [f'missing {name} radius {radius} at {tick}'
+                for tick, name, radius in sorted(required.difference(events))]
+
+    # The two allied guards are close enough to attack each other if the
+    # map's long house lists were truncated. Check both directions.
+    errors = []
+    houses = {}
+    for name, index, mask in re.findall(r'^mo-allies (PsiCorps House|Tesla House) h(\d+) mask ([\da-f]+)$',
+                                         trace, re.M):
+        houses[name] = int(index), int(mask, 16)
+    if len(houses) != 2:
+        errors.append('missing patrol alliances')
+    else:
+        psi, tesla = houses['PsiCorps House'], houses['Tesla House']
+        if (psi[0] == tesla[0] or max(psi[0], tesla[0]) >= 32 or
+                not psi[1] & (1 << tesla[0]) or not tesla[1] & (1 << psi[0])):
+            errors.append('patrol alliances differ')
+    orders = re.findall(r'^harness-order (\d+) (units|kill) ESDR: (-?\d+)$', trace, re.M)
+    if orders != [('10', 'units', '5'), ('31', 'units', '5'), ('359', 'units', '5'),
+                  ('390', 'kill', '1'), ('480', 'units', '4')]:
+        errors.append('unexpected patrol counts or orders')
+    warnings = [event for event in events if event[1] == 'PatrolDroneWarningWH']
+    if warnings != [('390', 'PatrolDroneWarningWH', '18')]:
+        errors.append('expected exactly one radius-18 patrol warning on tick 390')
+    if not re.search(r'^mo-spread f390 PatrolDroneWarningWH radius 18\n'
+                     r'harness-kill ESDR result 4\nharness-order 390 kill ESDR: 1$', trace, re.M):
+        errors.append('the patrol warning did not accompany destruction of the selected drone')
     return errors
 
 

@@ -134,6 +134,22 @@ MO_ONLY= MO_WORKERS=1 MO_FRAMES=300 MO_DIFFICULTY=1 MO_TEST_RENDER_BATCH=1 pytho
 
 Set `MO_ONLY=all1,sov1,EPEACE,FNOBODY` to check just the four campaign openings. Each run checks the scenario, difficulty, simulation samples, input checkpoints and clean exit. The test retains logs and discards each temporary profile. Passing this check establishes that missions start and advance. The longer tests below check specific objectives and victories.
 
+### Checking campaign views and effects
+
+Run each check separately with the app closed and `MO_TEST_APP` set as above. The opening view check needs Pillow.
+
+```sh
+python3 -B mo/test_missions.py
+python3 -B mo/test_mission_fixes.py "$MO_TEST_APP/Contents/MacOS/MentalOmega"
+python3 -B mo/test_objectives.py --mission ETACI
+```
+
+The four Hard opening tests centre the test pointer and inspect the battlefield at tick 2,100. The saved pictures come from the hidden 800 × 600 software display. They can identify a blank view. Use a visible window to check Metal shading and frame rate.
+
+The effect tests check the expected warheads and their radii on three supplied missions. In Time Capsule, five allied drones should survive the idle opening. A diagnostic command then destroys one drone at tick 390 to test its warning. The game must emit exactly one radius-18 warning and keep running through tick 600. This controlled check leaves the mission files untouched.
+
+The Taciturn test follows three Adepts until they find the spy and the pursuit starts. It stops at the first objective.
+
 ### Playing missions to victory
 
 These longer tests use the unmodified 3.3.6 missions shipped in Vibe Edition. Each starts on Easy with a fixed seed and requires the game to award victory. Leave the app closed. Run one command at a time after setting `MO_TEST_APP` to the installed bundle.
@@ -142,6 +158,7 @@ These longer tests use the unmodified 3.3.6 missions shipped in Vibe Edition. Ea
 python3 -B mo/test_gardener.py --continue-campaign
 python3 -B mo/test_campaign_replay.py SJUGGER
 python3 -B mo/test_campaign_replay.py ADEMON
+python3 -B mo/test_objectives.py --mission SROAD
 ```
 
 | Mission | What the test checks |
@@ -149,10 +166,13 @@ python3 -B mo/test_campaign_replay.py ADEMON
 | The Gardener | Four scientists evacuate, the transport reaches the portal and Continue opens Panic Cycle. |
 | Juggernaut | Congress survives the timed defence across two saves and three game processes. |
 | Digital Demon | The assembly objectives, escort and evacuation complete across fourteen saves and fifteen game processes. |
+| Road to Nowhere | Defend the western approach, cover the last landing in the east, and complete the countdown and departure sequence. |
+
+For a shorter Road to Nowhere check, add `--defense-checkpoint`. It requires both launchers at full health entering the final wave and stops before victory.
 
 The [player inputs](mo/routes) contain orders, clicks and observation requests. The runner verifies the mission and rules, loads only saves it has just made and rejects a forced outcome. A unit can be unavailable when a scheduled order arrives. The checks compare the exact order sequence and require the objective events and victory.
 
-The two longer runs print a report folder. To check an existing report, repeat the command with `--verify "$REPORT"` and the same app. Compressed logs and checkpoint hashes stay local. The temporary saves are discarded. These hidden tests skip movies and sound and measure simulation behaviour only.
+Juggernaut and Digital Demon print a report folder. To check an existing report, repeat the command with `--verify "$REPORT"` and the same app. Compressed logs and checkpoint hashes stay local. The temporary saves are discarded. These hidden tests skip movies and sound and measure simulation behaviour only.
 
 ## Source map
 

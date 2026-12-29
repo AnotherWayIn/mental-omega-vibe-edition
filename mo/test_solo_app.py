@@ -12,7 +12,7 @@ from unittest.mock import patch
 
 import content
 from saves import VERSION
-from solo_app import (catalog_errors, has_receipt, mission_data, saved_games, selected_app,
+from solo_app import (blast_errors, catalog_errors, has_receipt, mission_data, saved_games, selected_app,
                       verify_inputs, write_test_map)
 
 
@@ -38,6 +38,34 @@ class MissionStarts(unittest.TestCase):
             with self.subTest(log=bad):
                 self.assertTrue(errors(bad))
         self.assertTrue(errors(trace, 1))
+
+
+class MissionEffects(unittest.TestCase):
+    def test_campaign_specific_radii(self):
+        first = 'mo-spread f60 SP_LibraHealWH radius 20\n'
+        second = 'mo-spread f270 GanzirShieldWH radius 66\nmo-spread f270 BabelShieldWH radius 255\n'
+        self.assertFalse(blast_errors(first, 'EREALITY'))
+        self.assertFalse(blast_errors(second, 'EMIGDAL'))
+        self.assertTrue(blast_errors(first, 'EMIGDAL'))
+        self.assertTrue(blast_errors(second, 'EREALITY'))
+        self.assertTrue(blast_errors(second.replace('255', '25'), 'EMIGDAL'))
+        self.assertTrue(blast_errors(second.replace('f270', 'f271'), 'EMIGDAL'))
+
+    def test_patrol_warning_only_on_confirmed_loss(self):
+        trace = (
+            'mo-allies PsiCorps House h6 mask 20000040\nmo-allies Tesla House h29 mask 20000040\n'
+            'harness-order 10 units ESDR: 5\nharness-order 31 units ESDR: 5\n'
+            'harness-order 359 units ESDR: 5\nmo-spread f390 PatrolDroneWarningWH radius 18\n'
+            'harness-kill ESDR result 4\nharness-order 390 kill ESDR: 1\nharness-order 480 units ESDR: 4\n'
+        )
+        self.assertFalse(blast_errors(trace, 'FCAPSULE'))
+        for old, new in [('h6 mask 20000040', 'h6 mask 00000040'), ('h29 mask 20000040', 'h29 mask 20000000'),
+                         ('31 units ESDR: 5', '31 units ESDR: 4'), ('f390', 'f30'), ('radius 18', 'radius 17'),
+                         ('result 4', 'result 1'), ('kill ESDR: 1', 'kill ESDR: -1'),
+                         ('480 units ESDR: 4', '480 units ESDR: 5'), ('PatrolDroneWarningWH', 'OtherWH'),
+                         ('mo-spread', 'mo-spread f30 PatrolDroneWarningWH radius 18\nmo-spread')]:
+            with self.subTest(change=(old, new)):
+                self.assertTrue(blast_errors(trace.replace(old, new), 'FCAPSULE'))
 
 
 class Selection(unittest.TestCase):

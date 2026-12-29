@@ -1,19 +1,16 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Verify the extended blast iterator. Pass an executable to replay the three campaign regressions."""
+"""Check the blast iterator. Pass the installed executable to exercise three mission effects."""
+import argparse
+from hashlib import file_digest
 from pathlib import Path
-import os
 import re
 import subprocess
-import sys
 import tempfile
 from mission_fixes import iterator
-from solo_app import selected_app, verify_inputs
+from solo_app import blast_errors, catalog_errors, check_campaign, selected_app, verify_inputs
+from vibe39.game_session import one_match
 
-here=Path(__file__).resolve().parent
-root=Path(tempfile.mkdtemp(dir=here,prefix='spread-check-'))
-print(root,flush=True)
-cpp=root/'spread.cpp'
-cpp.write_text(r'''
+SOURCE = r'''
 #include <algorithm>
 #include <cassert>
 #include <cstdlib>
@@ -43,35 +40,69 @@ int main() {
     }
     printf("PASS %d extended offsets across ten radii, no gaps or repeats\n",count);
 }
-''')
-subprocess.run(['clang++','-std=c++17','-O2',cpp,'-o',root/'spread'],check=True)
-subprocess.run([root/'spread'],check=True)
+'''
 
-if len(sys.argv)>1:
-    binary=Path(sys.argv[1]).resolve()
-    game=selected_app()/'Contents/Resources/Game'
+
+def check(binary, game, root, key):
     verify_inputs(binary, game)
-    def check(key):
-        folder=root/key
-        folder.mkdir()
-        script=folder/'play.script'
-        script.write_text('362 quit\n')
-        env={k:v for k,v in os.environ.items() if not k.startswith(('RA2_','MO_','SDL_','WINE'))}
-        env.update(HOME=str(folder),SDL_VIDEO_DRIVER='dummy',SDL_AUDIO_DRIVER='dummy',
-            RA2_NATIVE_MOVIE_SKIP='1',RA2_NATIVE_IGNORE_FOCUS='1',RA2_NATIVE_CRASH_TRACE='1',
-            RA2_NATIVE_ORDERS='30 rects; 120 rects; 360 rects',MO_MISSION_ID=key,MO_DIFFICULTY='2',
-            MO_SPREAD_LOG='1')
-        with (folder/'run.log').open('w') as log:
-            p=subprocess.run([binary,'--data-dir',game,'--write-dir='+str(folder/'w'),
-                '--input-script='+str(script),'--run-to=never','--run-seconds=84',
-                '--game-args=-noaudio -CD.'],env=env,cwd='/',stdout=log,stderr=subprocess.STDOUT,timeout=105)
-        s=(folder/'run.log').read_text(errors='replace')
-        spreads=re.findall(r'^mo-spread f\d+ (\S+ radius \d+)',s,re.M)
-        passed=(p.returncode==0 and 'scenario: starting '+key+'.MAP' in s and
-            'harness-order 120 rects: 1' in s and 'harness-order 360 rects: 1' in s and
-            'host: quitting' in s and 'unrecovered' not in s and 'signal ' not in s and bool(spreads))
-        print('PASS' if passed else 'FAIL',key,'exit',p.returncode,'extended blasts',len(spreads),
-            sorted(set(spreads)),'through frame 360' if passed else 'check run.log',flush=True)
-        return passed
-    ok=[check(key) for key in ('EREALITY','EMIGDAL','FCAPSULE')]
-    if not all(ok):raise SystemExit(1)
+    print(key, 'map SHA-256', check_campaign(game, key), flush=True)
+    folder = root/key
+    folder.mkdir()
+    checkpoints = [30, 120, 360]
+    orders = [f'{tick} rects' for tick in checkpoints]
+    if key == 'FCAPSULE':
+        # The warning is a DeathWeapon. Observe the intact patrol through
+        # the opening, then test one controlled loss on the original map.
+        orders = ['10 units ESDR', '30 rects', '31 units ESDR', '120 rects',
+                  '359 units ESDR', '360 rects', '390 kill ESDR', '480 units ESDR', '600 rects']
+        checkpoints.append(600)
+    script = folder/'play.script'
+    script.write_text(f'{checkpoints[-1]+2} quit\n')
+    with tempfile.TemporaryDirectory(dir=folder) as profile, (folder/'run.log').open('w') as log:
+        env = dict(PATH='/usr/bin:/bin:/usr/sbin:/sbin', HOME=profile, TMPDIR=profile,
+                   RA2_NATIVE_SETTINGS=str(Path(profile)/'settings'),
+                   SDL_VIDEO_DRIVER='dummy', SDL_AUDIO_DRIVER='dummy',
+                   RA2_NATIVE_MOVIE_SKIP='1', RA2_NATIVE_IGNORE_FOCUS='1', RA2_NATIVE_CRASH_TRACE='1',
+                   RA2_NATIVE_SOAK_SPEED='0', RA2_NATIVE_SOAK='120', RA2_NATIVE_SOAK_SEED='1',
+                   RA2_NATIVE_UNCAPPED='1', RA2_NATIVE_ORDERS='; '.join(orders),
+                   MO_MISSION_ID=key, MO_DIFFICULTY='2', MO_SPREAD_LOG='1', MO_ACTION_LOG='1',
+                   MO_CREW_LOG='1')
+        proc = subprocess.run([binary, '--data-dir', game, '--write-dir='+str(Path(profile)/'w'),
+                               '--input-script='+str(script), '--run-to=never', '--run-seconds=84',
+                               '--game-args=-noaudio -CD.'], env=env, cwd='/', stdout=log,
+                              stderr=subprocess.STDOUT, timeout=105)
+    trace = (folder/'run.log').read_text(errors='replace')
+    errors = catalog_errors(trace, key+'.MAP', 2, checkpoints, proc.returncode)
+    errors.extend(blast_errors(trace, key))
+    events = re.findall(r'^mo-spread f\d+ (\S+ radius \d+)$', trace, re.M)
+    print('FAIL' if errors else 'PASS', key, 'extended blasts', len(events), sorted(set(events)),
+          ', '.join(errors) if errors else f'through frame {checkpoints[-1]}', flush=True)
+    return not errors
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('binary', nargs='?', type=Path, help='Game executable for the campaign checks')
+    args = parser.parse_args()
+    with tempfile.TemporaryDirectory() as scratch:
+        cpp = Path(scratch)/'spread.cpp'
+        cpp.write_text(SOURCE)
+        probe = Path(scratch)/'spread'
+        subprocess.run(['clang++', '-std=c++17', '-O2', cpp, '-o', probe], check=True)
+        subprocess.run([probe], check=True)
+    if args.binary is None:
+        return
+    binary = args.binary.resolve(strict=True)
+    game = selected_app()/'Contents/Resources/Game'
+    root = Path(tempfile.mkdtemp(dir=Path(__file__).resolve().parent, prefix='spread-check-'))
+    print(root, flush=True)
+    with binary.open('rb') as stream:
+        print('Executable SHA-256', file_digest(stream, 'sha256').hexdigest(), flush=True)
+    with one_match():
+        ok = [check(binary, game, root, key) for key in ('EREALITY', 'EMIGDAL', 'FCAPSULE')]
+    if not all(ok):
+        raise SystemExit(1)
+
+
+if __name__ == '__main__':
+    main()
