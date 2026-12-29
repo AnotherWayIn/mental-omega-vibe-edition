@@ -20,9 +20,20 @@ int main() {
     @autoreleasepool {
         [NSApplication sharedApplication];
         using namespace mo_link;
-        NSString *key=@"0123456789abcdef0123456789abcdef";
+        // An invitation must use only its supplied address and a fresh session.
+        // These are synthetic peers. No local interface or saved player is read.
+        NSString *key=new_key(),*nextKey=new_key();
+        assert(key_valid(key.UTF8String) && key_valid(nextKey.UTF8String) && ![key isEqual:nextKey]);
         in_addr address{},remote{};
         assert(inet_pton(AF_INET,"100.64.0.26",&address)==1);
+        NSString *fallback=nil,*parsedKey=nil;
+        assert(parse(make(address,key),remote,&parsedKey,&fallback));
+        assert(remote.s_addr==address.s_addr && [fallback isEqual:@"MacHost"] && [key isEqual:parsedKey]);
+        in_addr second{};
+        assert(inet_pton(AF_INET,"100.64.0.27",&second)==1);
+        assert(parse(make(second,nextKey),remote,&parsedKey,&fallback));
+        assert(remote.s_addr==second.s_addr && [fallback isEqual:@"MacHost"] && [nextKey isEqual:parsedKey]);
+        assert(![parsedKey isEqual:key]);
         NSString *own=make(address,key,@"Host A");
         NSString *other=[own stringByReplacingOccurrencesOfString:@MO_LAUNCH_SCHEME @":"
             withString:[own hasPrefix:@"mo-native:"] ? @"mo-native-public:" : @"mo-native:"];

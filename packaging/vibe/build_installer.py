@@ -48,10 +48,10 @@ def build(game, target, release):
             CFBundleName=app.stem,
             CFBundlePackageType="APPL",
             CFBundleShortVersionString=info["CFBundleShortVersionString"],
-            CFBundleVersion=release["version"],
+            CFBundleVersion=release["version"] + ".1",
             LSFileQuarantineEnabled=True,
             LSMinimumSystemVersion="13.0",
-            NSDownloadsFolderUsageDescription="Find and verify Vibe Edition downloads before installing the game.",
+            NSDownloadsFolderUsageDescription="Save and verify the three Vibe Edition game files in your Downloads folder.",
             NSHighResolutionCapable=True,
             NSPrincipalClass="NSApplication",
         )

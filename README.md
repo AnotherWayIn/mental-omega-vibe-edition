@@ -1,24 +1,50 @@
 # Mental Omega Vibe Edition
 
-**0.10.0 build 39.7** runs on Apple silicon Macs with macOS 13 or later. It includes the Metal renderer, Modern and Classic artwork options, campaigns, skirmish and Mac multiplayer.
+Play campaigns, skirmishes and Mac multiplayer on Apple silicon. Vibe Edition runs on Metal and lets you switch between the original Classic look and Modern HD.
+
+**[Download the Mac installer](https://github.com/AnotherWayIn/mental-omega-vibe-edition/releases/download/v0.10.0-39.7/Install-Vibe-Edition-39.7.zip)** · [Release notes and checksums](https://github.com/AnotherWayIn/mental-omega-vibe-edition/releases/tag/v0.10.0-39.7) · [Installation](#play-on-your-mac)
+
+**0.10.0 build 39.7** · Apple silicon · macOS 13 or later · 6.42 GB download · 23 GB free during installation
+
+[![Armoured columns attack a snowbound base, with fire and smoke spreading across the front and the infantry panel open on the right](docs/screenshots/battle.jpg)](docs/screenshots/battle.jpg)
+
+*A staged campaign battle in Modern HD. All five screenshots come from build 39.7. Select any image to see it at full size.*
+
+## Screenshots
+
+The same Allied base in both graphics modes. Compare the terrain around the tanks, the roofs of the buildings and the production sidebar. New profiles start in **Modern HD**. Switch modes in **Graphics & Display → Graphics**.
+
+| Classic | Modern HD |
+| --- | --- |
+| [![Classic terrain and buildings with the blue Allied sidebar](docs/screenshots/classic.jpg)](docs/screenshots/classic.jpg) | [![The same base with detailed ground textures, shaded buildings and a redesigned production sidebar](docs/screenshots/modern-hd.jpg)](docs/screenshots/modern-hd.jpg) |
+
+| Main menu | Skirmish setup |
+| --- | --- |
+| [![Vibe Edition main menu with a tank overlooking a city at dusk](docs/screenshots/main-menu.jpg)](docs/screenshots/main-menu.jpg) | [![Border Order skirmish setup with the Tech Era set to 2000, level 7](docs/screenshots/tech-era.jpg)](docs/screenshots/tech-era.jpg) |
+
+In **Skirmish**, use the arrows under **Tech Era** to limit which units and buildings players can unlock. The year and description show what each level adds.
 
 ## Play on your Mac
 
-**[Download the Mac installer](https://github.com/AnotherWayIn/mental-omega-vibe-edition/releases/download/v0.10.0-39.7/Install-Vibe-Edition-39.7.zip)** · [Build 39.7 release and checksums](https://github.com/AnotherWayIn/mental-omega-vibe-edition/releases/tag/v0.10.0-39.7)
+No GitHub account, Wine or build tools are needed.
 
-You need an Apple silicon Mac with macOS 13 or later, about 23 GB free during installation and access to this repository. No build tools are needed.
-
-1. Sign in to GitHub in your default browser, download the installer above and open the ZIP if necessary.
-2. Open **Install Vibe Edition** and click **Install & Play**. Allow the three game files (6.42 GB total) to download into the same folder. Leave the installer open while it checks the files, installs the game and opens it.
+1. [Download the installer](https://github.com/AnotherWayIn/mental-omega-vibe-edition/releases/download/v0.10.0-39.7/Install-Vibe-Edition-39.7.zip) and open the ZIP if needed.
+2. Open **Install Vibe Edition** and click **Install & Play**. Leave the installer open while it downloads the three game files, checks them and opens the game.
 3. Next time, open **Mental Omega Vibe Edition** from your home folder’s **Applications** folder or the destination you chose. You can delete the three `.vibe` downloads after the game opens.
 
 The installer and game have ad hoc signatures without a Developer ID or notarization. If macOS blocks first launch, [review Apple’s instructions](https://support.apple.com/en-us/102445) and only approve a copy you trust.
 
-If a download stalls, check your browser for prompts and confirm your account has access. You can also download all three `.vibe` files from the release page, choose their folder under **Downloads** in the installer and click **Install & Play**. The installer leaves existing apps untouched. Pick another destination to keep two copies.
+If a download stops, click **Install & Play** again. The installer reuses verified files. You can also save the three `.vibe` files from the [release page](https://github.com/AnotherWayIn/mental-omega-vibe-edition/releases/tag/v0.10.0-39.7) in one folder and select it under **Downloads**. To keep an existing app and install a second copy, choose another destination.
 
-Choose **Single Player** for a mission or skirmish. New profiles use **Modern HD**. Change the artwork in **Graphics & Display → Graphics**.
+## Play with another Mac
 
-For a LAN game, use matching builds on the same network. Open **Network**, have one player host and have the other join the room. For a private remote match, connect both Macs to the same Tailscale network and use **Tailscale → Join via Link** on the joining Mac. Share the invitation privately. It expires after five minutes.
+Use the same build on both Macs. For a local game, choose **Play Offline or LAN**, then **Network**. One player hosts and the other joins the room.
+
+For a remote match, connect both Macs to your own shared Tailscale network. Tailscale is optional. The game has no preset account, network or peer.
+
+1. In the launcher, the host chooses **Tailscale → Host Game**, picks a display name and clicks **Copy Link and Wait**.
+2. Share the link privately with the other player and keep the host window open. The link includes the host’s Tailscale address and expires after five minutes.
+3. The other player chooses **Tailscale → Join via Link**, pastes the link and reviews the host details before joining.
 
 ## Contribute
 

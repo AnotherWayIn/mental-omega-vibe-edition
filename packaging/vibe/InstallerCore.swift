@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Local file operations shared by the Mac installer and its offline tests.
+// Public release downloads and file checks shared by the installer and tests.
 import CryptoKit
 import Foundation
 
@@ -56,41 +56,109 @@ struct Release: Decodable {
         Self.baseURL.appendingPathComponent("download").appendingPathComponent(tag).appendingPathComponent(part.name)
     }
 
-    // A browser may append “ (1)” or “ 2” when a download is retried.
-    func downloads(in folder: URL) throws -> [Download] {
-        let files = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
-        return parts.map { part in
+    // A browser may add “ (1)” or “ 2”. Prefer the newest *verified* copy.
+    // Ignore partial downloads, directories, symlinks and unrelated files.
+    func downloads(in folder: URL) throws -> [URL?] {
+        let fm = FileManager.default
+        let files = try fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+        return try parts.map { part in
             let stem = String(part.name.dropLast(5))
-            let renamed = "^" + NSRegularExpression.escapedPattern(for: stem) + #" (?:\([0-9]+\)|[0-9]+)\.vibe$"#
-            var finished: [(URL, Date)] = []
-            var bytes: Int64 = 0
-            var pending = false
-            for url in files where url.lastPathComponent.hasPrefix(stem) {
-                var name = url.lastPathComponent
-                let partial = [".download", ".crdownload", ".part"].first { name.hasSuffix($0) }
-                if let suffix = partial { name.removeLast(suffix.count) }
+            let renamed = "^" + NSRegularExpression.escapedPattern(for: stem) + #" (?:\([0-9]+\)|[0-9]+)\.vibe\z"#
+            var candidates: [(file: URL, changed: Date)] = []
+            for file in files where file.lastPathComponent.hasPrefix(stem) {
+                let name = file.lastPathComponent
                 guard name == part.name || name.range(of: renamed, options: .regularExpression) != nil,
-                      let attrs = try? FileManager.default.attributesOfItem(atPath: url.path),
-                      let type = attrs[.type] as? FileAttributeType, type != .typeSymbolicLink else { continue }
-                if partial != nil { pending = true }
-                // Safari writes into a .download package. Read only the expected
-                // regular file for progress. Never use the package as a complete part.
-                if type == .typeDirectory, partial == ".download",
-                   let child = try? FileManager.default.attributesOfItem(atPath: url.appendingPathComponent(name).path),
-                   child[.type] as? FileAttributeType == .typeRegular, let count = child[.size] as? NSNumber {
-                    bytes = max(bytes, min(part.bytes, count.int64Value))
-                }
-                guard type == .typeRegular, let count = attrs[.size] as? NSNumber else { continue }
-                let length = count.int64Value
-                if partial == nil && length == part.bytes {
-                    finished.append((url, (attrs[.modificationDate] as? Date) ?? .distantPast))
-                } else if length < part.bytes {
-                    bytes = max(bytes, length)
-                }
+                      let attrs = try? fm.attributesOfItem(atPath: file.path),
+                      attrs[.type] as? FileAttributeType == .typeRegular,
+                      (attrs[.size] as? NSNumber)?.int64Value == part.bytes else { continue }
+                candidates.append((file, (attrs[.modificationDate] as? Date) ?? .distantPast))
             }
-            let chosen = finished.max(by: { $0.1 < $1.1 })?.0
-            return Download(part: part, file: chosen, received: chosen == nil ? bytes : part.bytes,
-                            downloading: pending && chosen == nil)
+            for candidate in candidates.sorted(by: { $0.changed > $1.changed }) {
+                if try Self.matches(candidate.file, part) { return candidate.file }
+            }
+            return nil
+        }
+    }
+
+    private static func matches(_ file: URL, _ part: Part) throws -> Bool {
+        let attrs = try FileManager.default.attributesOfItem(atPath: file.path)
+        guard attrs[.type] as? FileAttributeType == .typeRegular,
+              (attrs[.size] as? NSNumber)?.int64Value == part.bytes else { return false }
+        let handle = try FileHandle(forReadingFrom: file)
+        defer { try? handle.close() }
+        var hash = SHA256()
+        while let data = try handle.read(upToCount: 4 * 1024 * 1024), !data.isEmpty {
+            try Task.checkCancellation()
+            hash.update(data: data)
+        }
+        return hex(hash.finalize()) == part.sha256
+    }
+
+    typealias Receive = (URL, Part, URL, (Int64) -> Void) throws -> Void
+
+    // The system curl writes straight to the chosen volume. Disable its config
+    // file first and isolate its environment so no local account is used.
+    private static func fetch(_ url: URL, _ part: Part, _ file: URL, _ received: (Int64) -> Void) throws {
+        try run("/usr/bin/curl", [
+            "-q", "--no-netrc", "--silent", "--fail", "--location", "--max-redirs", "5",
+            "--proto", "=https", "--proto-redir", "=https", "--connect-timeout", "30",
+            "--speed-limit", "1024", "--speed-time", "90", "--retry", "2",
+            "--max-filesize", String(part.bytes), "--output", file.path, url.absoluteString
+        ], environment: ["HOME": file.deletingLastPathComponent().path, "PATH": "/usr/bin:/bin"],
+           error: "Couldn’t download \(part.name). Check your connection and try again, or save the file from GitHub Release.") {
+            if let attrs = try? FileManager.default.attributesOfItem(atPath: file.path),
+               let bytes = attrs[.size] as? NSNumber { received(min(part.bytes, bytes.int64Value)) }
+        }
+    }
+
+    func collect(in folder: URL, installingIn destination: URL,
+                 receive: Receive = Release.fetch, progress: @escaping (Int, Double) -> Void = { _, _ in }) throws -> [URL] {
+        let fm = FileManager.default
+        try Task.checkCancellation()
+        try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+        try fm.createDirectory(at: destination, withIntermediateDirectories: true)
+        let existing = try downloads(in: folder)
+        let missing = parts.indices.filter { existing[$0] == nil }
+        let remaining = missing.reduce(Int64(0)) { $0 + parts[$1].bytes }
+        let source = try folder.resourceValues(forKeys: [.volumeURLKey]).volume
+        let target = try destination.resourceValues(forKeys: [.volumeURLKey]).volume
+        try ensureSpace(in: destination, remaining: source == target ? remaining : 0)
+        if source != target && remaining > 0 {
+            try Self.checkSpace(in: folder, minimum: remaining + 128_000_000)
+        }
+        var ready = parts.count - missing.count
+        var bytes = archiveBytes - remaining
+        progress(ready, Double(bytes) / Double(archiveBytes))
+        if missing.isEmpty { return existing.compactMap { $0 } }
+
+        let scratch = folder.appendingPathComponent(".vibe-\(UUID().uuidString)", isDirectory: true)
+        try fm.createDirectory(at: scratch, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+        defer { try? fm.removeItem(at: scratch) }
+        return try parts.indices.map { i in
+            try Task.checkCancellation()
+            if let file = existing[i] { return file }
+            let part = parts[i]
+            let temp = scratch.appendingPathComponent(part.name)
+            try receive(url(for: part), part, temp) { current in
+                progress(ready, Double(bytes + current) / Double(archiveBytes))
+            }
+            try Task.checkCancellation()
+            guard try Self.matches(temp, part) else {
+                throw InstallerError("\(part.name) failed verification. Try again or download it from GitHub Release.")
+            }
+            // Never replace an earlier download, even if it is invalid.
+            var file = folder.appendingPathComponent(part.name)
+            var number = 0
+            while Self.exists(file) {
+                number += 1
+                file = folder.appendingPathComponent(String(part.name.dropLast(5)) + " (\(number)).vibe")
+            }
+            try Task.checkCancellation()
+            try fm.moveItem(at: temp, to: file)
+            bytes += part.bytes
+            ready += 1
+            progress(ready, Double(bytes) / Double(archiveBytes))
+            return file
         }
     }
 
@@ -216,10 +284,13 @@ struct Release: Decodable {
         sha.map { String(format: "%02x", $0) }.joined()
     }
 
-    private static func run(_ tool: String, _ arguments: [String], error: String) throws {
+    private static func run(_ tool: String, _ arguments: [String], environment: [String: String]? = nil,
+                            error: String, tick: () -> Void = {}) throws {
+        try Task.checkCancellation()
         let process = Process()
         process.executableURL = URL(fileURLWithPath: tool)
         process.arguments = arguments
+        if let environment { process.environment = environment }
         process.standardOutput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice
         try process.run()
@@ -229,17 +300,12 @@ struct Release: Decodable {
                 process.waitUntilExit()
                 throw CancellationError()
             }
+            tick()
             Thread.sleep(forTimeInterval: 0.15)
         }
+        try Task.checkCancellation()
         guard process.terminationStatus == 0 else { throw InstallerError(error) }
     }
-}
-
-struct Download {
-    let part: Release.Part
-    let file: URL?
-    let received: Int64
-    let downloading: Bool
 }
 
 enum Step { case checking, unpacking, verifying }

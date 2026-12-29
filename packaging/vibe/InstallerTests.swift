@@ -58,22 +58,22 @@ struct InstallerTests {
         try Data("st".utf8).write(to: partial)
         try fm.createSymbolicLink(at: files[2], withDestinationURL: partial)
         let initial = try release.downloads(in: root)
-        try check(initial[0].downloading && initial[0].received == 2 && initial[0].file == nil, "Partial download")
-        try check(initial[2].file == nil && initial[2].received == 0, "Linked input")
+        try check(initial[0] == nil, "Partial download")
+        try check(initial[2] == nil, "Linked input")
         try fm.removeItem(at: files[2])
         try fm.removeItem(at: partial)
         let package = files[0].appendingPathExtension("download")
         try fm.createDirectory(at: package, withIntermediateDirectories: false)
         try Data("sta".utf8).write(to: package.appendingPathComponent(files[0].lastPathComponent))
         let safari = try release.downloads(in: root)
-        try check(safari[0].file == nil && safari[0].downloading && safari[0].received == 3, "Safari download")
+        try check(safari[0] == nil, "Safari download")
         try fm.removeItem(at: package)
         let firefox = files[1].appendingPathExtension("part")
         try blocks[1].write(to: firefox)
-        try check(try release.downloads(in: root)[1].file == nil, "Browser still finalizing a file")
+        try check(try release.downloads(in: root)[1] == nil, "Browser still finalizing a file")
         try fm.removeItem(at: firefox)
         for (file, block) in zip(files, blocks) { try block.write(to: file) }
-        let inputs = try release.downloads(in: root).compactMap(\.file)
+        let inputs = try release.downloads(in: root).compactMap { $0 }
         try check(inputs.map(\.lastPathComponent) == files.map(\.lastPathComponent), "Download order")
         let joined = root.appendingPathComponent("joined")
         try release.join(inputs, to: joined) { _ in }
@@ -93,9 +93,57 @@ struct InstallerTests {
             let retry = root.appendingPathComponent(name)
             try blocks[1].write(to: retry)
             try fm.setAttributes([.modificationDate: Date(timeIntervalSinceNow: 5)], ofItemAtPath: retry.path)
-            try check(try release.downloads(in: root)[1].file?.lastPathComponent == name, "Retry not selected")
+            try check(try release.downloads(in: root)[1]?.lastPathComponent == name, "Retry not selected")
             try fm.removeItem(at: retry)
         }
+        // Drive the shipping download and recovery path with tiny, local responses.
+        // Leave one valid file, a same-size corrupt one and a symlink on disk.
+        let source = root.appendingPathComponent("public downloads")
+        try fm.createDirectory(at: source, withIntermediateDirectories: false)
+        let names = files.map { source.appendingPathComponent($0.lastPathComponent) }
+        try blocks[0].write(to: names[0])
+        let wrong = Data("wrong".utf8)
+        try wrong.write(to: names[1])
+        try fm.createSymbolicLink(at: names[2], withDestinationURL: names[0])
+        try rejects("corrupt response") {
+            _ = try release.collect(in: source, installingIn: dest, receive: { _, _, file, _ in
+                try wrong.write(to: file)
+            })
+        }
+        try check(try fm.contentsOfDirectory(atPath: source.path).count == 3, "Corrupt download left staging data")
+        var requests: [String] = []
+        let receive: Release.Receive = { url, part, file, report in
+            try check(url.absoluteString == base + "download/" + release.tag + "/" + part.name, "Wrong public link")
+            requests.append(part.name)
+            let block = blocks[names.firstIndex(where: { $0.lastPathComponent == part.name })!]
+            try block.write(to: file)
+            report(Int64(block.count))
+            if requests.count == 2 { throw CancellationError() }
+        }
+        do {
+            _ = try release.collect(in: source, installingIn: dest, receive: receive)
+            throw InstallerError("Ignored cancellation")
+        } catch is CancellationError {}
+        try check(requests == [names[1].lastPathComponent, names[2].lastPathComponent], "Unexpected downloads")
+        try check(try fm.contentsOfDirectory(atPath: source.path).count == 4, "Cancellation left staging data")
+        try fm.setAttributes([.modificationDate: Date(timeIntervalSinceNow: 10)], ofItemAtPath: names[1].path)
+        var counts: [Int] = []
+        let restored = try release.collect(in: source, installingIn: dest, receive: receive) { ready, fraction in
+            counts.append(ready)
+            precondition((0...1).contains(fraction))
+        }
+        try check(counts.first == 2 && counts.last == 3 && requests.count == 3, "Retry didn't reuse verified files")
+        try check(try restored.map { try Data(contentsOf: $0) } == blocks, "Wrong files after retry")
+        try check(try Data(contentsOf: names[1]) == wrong, "Replaced a pre-existing file")
+        try check(try fm.destinationOfSymbolicLink(atPath: names[2].path) == names[0].path, "Replaced a symlink")
+        let offline = try release.collect(in: source, installingIn: dest, receive: { _, _, _, _ in
+            throw InstallerError("Unexpected network request")
+        })
+        // The system temporary directory can be spelled /var or /private/var.
+        try check(offline.map { $0.resolvingSymlinksInPath().path } == restored.map { $0.resolvingSymlinksInPath().path },
+                  "Verified local files were not reused")
+        print("PASS public URLs, download integrity, cancellation, safe retries and offline installation inputs")
+
         let installed = dest.appendingPathComponent(Release.appName)
         try blocks[0].write(to: installed)
         try rejects("overwriting installed app") { _ = try release.install(inputs, in: dest) }
@@ -118,7 +166,7 @@ struct InstallerTests {
         if args.count == 4 {
             let source = URL(fileURLWithPath: args[2]).standardizedFileURL
             let target = URL(fileURLWithPath: args[3]).standardizedFileURL
-            let downloads = try published.downloads(in: source).compactMap(\.file)
+            let downloads = try published.downloads(in: source).compactMap { $0 }
             try check(downloads.count == published.parts.count, "The release parts are incomplete")
             let product = try published.install(downloads, in: target) { step, _ in
                 if step != .checking { print(step) }

@@ -3,20 +3,17 @@ import AppKit
 import SwiftUI
 
 @MainActor final class Setup: ObservableObject {
-    enum Phase { case start, receiving, checking, unpacking, verifying, launching, stopped, installed }
+    enum Phase { case start, finding, receiving, checking, unpacking, verifying, launching, stopped, installed }
     @Published var phase: Phase = .start
     @Published var progress = 0.0
     @Published var message = ""
     @Published var downloads: URL
     @Published var destination: URL
     @Published var completed = 0
-    @Published var allowsRetry = false
     @Published var cancelling = false
     let release: Release?
     @Published private var job: Task<Void, Never>?
     private var finishQuit = false
-    private var requested = Set<String>()
-    private var retryPartials = false
 
     init() {
         let home = FileManager.default.homeDirectoryForCurrentUser
@@ -36,6 +33,7 @@ import SwiftUI
         if cancelling { return "Stopping installation…" }
         switch phase {
         case .start: return Release.exists(product) ? "Ready to play?" : "Install on this Mac"
+        case .finding: return "Finding existing downloads"
         case .receiving: return "Downloading game files"
         case .checking: return "Checking downloads"
         case .unpacking: return "Unpacking the game"
@@ -47,18 +45,17 @@ import SwiftUI
     }
 
     var detail: String {
-        if cancelling { return "Removing temporary installation files. Browser downloads can continue." }
+        if cancelling { return "Removing temporary files. Completed downloads will be kept for next time." }
         switch phase {
         case .start:
             if Release.exists(product) {
                 return "We’ll check the existing app before opening it. To install a separate copy, choose another destination."
             }
-            return "Sign in to GitHub in your default browser. Allow all three downloads to the same folder. We’ll verify the files and open the game."
+            return "We’ll download three game files, check them and open the game. No GitHub account is needed."
+        case .finding:
+            return "Checking for game files you’ve already downloaded. Only missing or damaged files will be downloaded."
         case .receiving:
-            if allowsRetry {
-                return "Check your browser for prompts or paused downloads. If GitHub shows a 404, sign in with an account that has access, then retry."
-            }
-            return "Accept the downloads in your browser. Leave this window open. The game starts automatically when installation finishes."
+            return "Leave this window open. Each file is checked before it’s saved. The game will open when installation finishes."
         case .checking: return "Each part and the full archive must match the release checksums."
         case .unpacking: return "Keep the Mac awake while the game files are copied. This can take a few minutes."
         case .verifying: return "Checking the app, its resources and its local signature before opening."
@@ -68,22 +65,22 @@ import SwiftUI
     }
 
     func choose(_ isSource: Bool) {
-        guard !busy || phase == .receiving else { return }
+        guard !busy else { return }
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
-        panel.canCreateDirectories = !isSource
+        panel.canCreateDirectories = true
         panel.allowsMultipleSelection = false
         panel.directoryURL = isSource ? downloads : destination
         panel.prompt = isSource ? "Use Downloads" : "Install Here"
-        panel.message = isSource ? "Choose the folder containing your .vibe files." : "Choose a folder for the game."
-        guard panel.runModal() == .OK, let selected = panel.url, !busy || phase == .receiving else { return }
+        panel.message = isSource ? "Choose where to save or find your .vibe files." : "Choose a folder for the game."
+        guard panel.runModal() == .OK, let selected = panel.url, !busy else { return }
         if isSource {
             downloads = selected.resolvingSymlinksInPath()
         } else {
             destination = selected.resolvingSymlinksInPath()
         }
-        if !busy { phase = .start }
+        phase = .start
     }
 
     func showRelease() {
@@ -103,67 +100,10 @@ import SwiftUI
         return .terminateLater
     }
 
-    func retryMissing() {
-        guard phase == .receiving else { return }
-        requested.removeAll()
-        retryPartials = true
-        allowsRetry = false
-    }
-
-    func collect(_ release: Release) async throws -> [URL] {
-        phase = .receiving
-        var lastChange = Date()
-        var previousBytes: Int64 = -1
-        var checkedFolder: URL?
-        while true {
-            try Task.checkCancellation()
-            let items: [Download]
-            do { items = try release.downloads(in: downloads) }
-            catch { throw InstallerError("Choose your browser’s downloads folder so the installer can find the .vibe files.") }
-            let selected = items.compactMap(\.file)
-            completed = selected.count
-            if completed == items.count { return selected }
-            let received = items.reduce(Int64(0)) { $0 + $1.received }
-            progress = Double(received) / Double(release.archiveBytes)
-            if checkedFolder != downloads {
-                let key = URLResourceKey.volumeURLKey
-                let origin = try downloads.resourceValues(forKeys: [key]).volume
-                let target = try destination.resourceValues(forKeys: [key]).volume
-                let remaining = items.filter { $0.file == nil }.reduce(Int64(0)) {
-                    $0 + $1.part.bytes - ($1.downloading ? $1.received : 0)
-                }
-                try release.ensureSpace(in: destination, remaining: origin == target ? remaining : 0)
-                if origin != target { try Release.checkSpace(in: downloads, minimum: remaining + 128_000_000) }
-                checkedFolder = downloads
-            }
-            if received != previousBytes {
-                lastChange = Date()
-                previousBytes = received
-                allowsRetry = false
-            }
-            // The user's browser handles the private GitHub session. The installer
-            // never reads cookies, asks for credentials or stores expiring links.
-            if let missing = items.first(where: {
-                $0.file == nil && (!$0.downloading || retryPartials) && !requested.contains($0.part.name)
-            }) {
-                guard NSWorkspace.shared.open(release.url(for: missing.part)) else {
-                    throw InstallerError("Open the release page in your browser and download the missing .vibe files.")
-                }
-                requested.insert(missing.part.name)
-                lastChange = Date()
-            }
-            if Date().timeIntervalSince(lastChange) > 40 { allowsRetry = true }
-            try await Task.sleep(nanoseconds: 1_000_000_000)
-        }
-    }
-
     func start() {
         guard job == nil, let release else { return }
         progress = 0
         completed = 0
-        allowsRetry = false
-        retryPartials = false
-        requested.removeAll()
         message = ""
         job = Task {
             defer {
@@ -172,22 +112,30 @@ import SwiftUI
                 if finishQuit { NSApp.reply(toApplicationShouldTerminate: true) }
             }
             do {
-                guard !destination.pathComponents.contains(where: { $0.lowercased().hasSuffix(".app") }) else {
-                    throw InstallerError("Choose an install folder outside any existing app.")
-                }
-                try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
                 let directory = destination
+                let source = downloads
                 let existing = product
                 let alreadyInstalled = Release.exists(existing)
-                let inputs = alreadyInstalled ? [] : try await collect(release)
+                let folders = alreadyInstalled ? [directory] : [directory, source]
+                guard !folders.flatMap(\.pathComponents).contains(where: { $0.lowercased().hasSuffix(".app") }) else {
+                    throw InstallerError("Choose folders outside any existing app.")
+                }
                 try Task.checkCancellation()
-                phase = alreadyInstalled ? .verifying : .checking
+                phase = alreadyInstalled ? .verifying : .finding
                 progress = 0
                 let task = Task.detached(priority: .userInitiated) {
                     if alreadyInstalled {
                         try release.verify(existing)
                         return existing
                     }
+                    let inputs = try release.collect(in: source, installingIn: directory, progress: { ready, fraction in
+                        DispatchQueue.main.async {
+                            self.phase = .receiving
+                            self.completed = ready
+                            self.progress = fraction
+                        }
+                    })
+                    try Task.checkCancellation()
                     var last = -1
                     return try release.install(inputs, in: directory) { step, amount in
                         let percent = Int(amount * 100)
@@ -289,7 +237,7 @@ struct InstallPanel: View {
             Spacer()
             Button("Choose…") { model.choose(source) }
                 .accessibilityLabel(source ? "Choose downloads folder" : "Choose install folder")
-                .disabled(model.busy && !(source && model.phase == .receiving))
+                .disabled(model.busy)
         }.frame(height: 26)
     }
 
@@ -323,9 +271,6 @@ struct InstallPanel: View {
                 if model.phase == .installed {
                     Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([model.product]) }
                 } else if model.busy {
-                    if model.phase == .receiving && model.allowsRetry {
-                        Button("Retry Downloads") { model.retryMissing() }
-                    }
                     Button("Cancel") { model.cancel() }.disabled(model.cancelling || model.phase == .launching)
                 } else {
                     Button(action: model.start) {
