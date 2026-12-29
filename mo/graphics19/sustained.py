@@ -26,7 +26,7 @@ if __name__=='__main__':
     profile=SimpleNamespace(app=args.app,normal=True,dummy=False,paced=False)
     version = (windowed.read(args.verify/'config.json')['build'] if args.verify else
                plistlib.loads((args.app/'Contents/Info.plist').read_bytes())['CFBundleVersion'])
-    if str(version) in ('39.4','39.5','39.6'):
+    if str(version) in windowed.WORLD_RELEASES:
         sys.path.insert(0, str(windowed.HERE.parent/'vibe39'))
         from normal394 import run
         run(args, profile)

@@ -51,19 +51,17 @@ struct MOConsole {
             if (e.w==w && e.h==h && e.kind==kind && e.state==state) {
                 int i=0;
                 while (text[i] && text[i]==e.name[i]) ++i;
-                if (text[i]==e.name[i]) {e.used=serial;return e.texture;}
+                if (text[i]==e.name[i]) {
+                    if (mo_overlay::reuse(e.texture,e.used,serial)) return e.texture;
+                    old=&e;
+                    break;
+                }
             }
             if (e.used<old->used) old=&e;
         }
         auto b=mo_panel_tile(kind,w,h,state,text);
         if (old->texture) SDL_DestroyTexture(old->texture);
-        SDL_Texture *t=nullptr;
-        if (b.pixels) {
-            t=SDL_CreateTexture(renderer,SDL_PIXELFORMAT_RGBA32,SDL_TEXTUREACCESS_STATIC,b.w,b.h);
-            if (t && !SDL_UpdateTexture(t,nullptr,b.pixels,b.w*4)) {SDL_DestroyTexture(t); t=nullptr;}
-            if (t) SDL_SetTextureScaleMode(t,SDL_SCALEMODE_LINEAR);
-            free(b.pixels);
-        }
+        auto *t=mo_overlay::upload(renderer,b,false);
         *old={{},w,h,kind,state,serial,t};
         copy(old->name,text);
         return t;
@@ -84,8 +82,7 @@ struct MOConsole {
         auto r=rect(x,y,w,h);
         if (r.w<=1 || r.h<=1) return;
         if (auto *t=tile(kind,w,h,state,name)) {
-            SDL_RenderTexture(renderer,t,nullptr,&r);
-            cursor|=hit(x,y,w,h);
+            if (SDL_RenderTexture(renderer,t,nullptr,&r)) cursor|=hit(x,y,w,h);
         }
     }
     void rules(int x,int y,int w,int h,Uint8 r,Uint8 g,Uint8 b,Uint8 a) {
@@ -113,7 +110,10 @@ struct MOConsole {
         if (w<=0 || h<=0) return;
         auto dst=rect(x,y,w,h);
         SDL_SetRenderDrawColor(renderer,color>>16,color>>8,color,alpha);
-        SDL_RenderFillRect(renderer,&dst);
+        // The game cursor is already on the base picture. Opaque trim can
+        // cover its tip between controls, even when there is no button there.
+        if (SDL_RenderFillRect(renderer,&dst) && alpha==255)
+            cursor|=hit(x,y,w,h);
     }
     // The live radar, movies and score overlays must always take priority.
     int standby=-1;
@@ -134,8 +134,8 @@ struct MOConsole {
         if(seal && unsigned(standby)<4) {
             auto dst=rect(side+9,46,150,112);
             SDL_FRect src{600.f*standby+.5f,.5f,599,439};
-            SDL_RenderTexture(renderer,seal,&src,&dst);
-            cursor|=hit(side+9,46,150,112);
+            if (SDL_RenderTexture(renderer,seal,&src,&dst))
+                cursor|=hit(side+9,46,150,112);
         }
         auto g=gauge;
         int count=g.red+g.yellow+g.green;
@@ -258,8 +258,11 @@ struct MOConsole {
         if (left>=17 && right>=left+60 && right<=107 && end>top) {
             std::array<SDL_FRect,33> gaps{};
             int n=0;
+            bool overGap=false;
             auto gap=[&](int x,int y,int w,int h) {
-                if (w>0 && h>0) gaps[n++]=rect(side+x,y,w,h);
+                if (w<=0 || h<=0) return;
+                gaps[n++]=rect(side+x,y,w,h);
+                overGap|=hit(side+x,y,w,h);
             };
             gap(17,top-1,left-17,end-top+1);
             gap(left+60,top-1,right-left-60,end-top+1);
@@ -272,7 +275,7 @@ struct MOConsole {
                 last=y+48;
             }
             SDL_SetRenderDrawColor(renderer,16,18,31,255);
-            SDL_RenderFillRects(renderer,gaps.data(),n);
+            if (SDL_RenderFillRects(renderer,gaps.data(),n)) cursor|=overGap;
         } else solid(side+148,top,20,end-top,0x10121f);
         solid(side+156,top+3,1,end-top-8,0x37374f);
         if (tools[2].w && tools[3].w && tools[2].y>=end-1 && tools[2].y<height) {

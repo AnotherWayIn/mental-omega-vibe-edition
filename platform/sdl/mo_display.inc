@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Mac edition only. The shell has its own 800x600 mode. Select the play
 // surface before WinMain reads the profile, as on the touch host.
+#include <iterator>
 extern "C" int ra2_enh_sidebar_rows_for(int height);
 namespace mo_display {
 struct Display {
@@ -9,6 +10,54 @@ struct Display {
     bool modern = false, performance = false;
 };
 static Display current;
+
+using Edits = std::map<std::string, std::string>;
+static constexpr std::pair<const char *, const char *> original[] = {
+    {"enh_hdvehicles", "off"}, {"enh_menufill", "off"}, {"enh_scaling", "sharp"},
+    {"enh_mapzoom", "1"}, {"enh_uisize", "1"}
+};
+
+static bool original_values(const Edits &edits = {})
+{
+    for (const auto &[key, expected] : original) {
+        auto it = edits.find(key);
+        if ((it == edits.end() ? enhancement_get(key) : it->second) != expected) return false;
+    }
+    return true;
+}
+
+static void save_settings(const Edits &edits)
+{
+    unsigned visual_edits = 0;
+    for (const auto &kv : original) visual_edits += edits.count(kv.first);
+    if (!visual_edits) return enhancement_set(edits);
+    const bool modern = current.modern && !current.performance;
+    const bool marked = enhancement_get("enh_modern_choices") == "1";
+    const bool full_reset = !modern && visual_edits == std::size(original) && original_values(edits);
+    Edits updates = edits;
+    if (full_reset || marked) {
+        // A complete Original preset outside Modern restores eligibility
+        // for Modern defaults, even after deliberate Off choices.
+        if (full_reset && marked) updates["enh_modern_choices"] = "0";
+        return enhancement_set(updates);
+    }
+
+    // Old Original profiles stored all five rows. Changing scaling or zoom
+    // in any mode must not expose stale Off values next time Modern starts.
+    if (original_values()) {
+        // Performance overrides the vehicles only. Its menu fill is still
+        // a real choice, even when Off matches the old saved value.
+        const bool chose_detail = (modern && edits.count("enh_hdvehicles")) ||
+                                  (current.modern && edits.count("enh_menufill"));
+        if (!chose_detail && original_values(edits)) return enhancement_set(edits);
+        updates.emplace("enh_hdvehicles", "2");
+        updates.emplace("enh_menufill", "backdrop");
+    }
+    // A player may deliberately choose both Off values again. Remember
+    // that decision even if it exactly matches the old preset.
+    if (original_values(updates)) updates["enh_modern_choices"] = "1";
+    enhancement_set(updates);
+}
 
 static std::string setting(const char *key)
 {
@@ -24,15 +73,10 @@ static std::string setting(const char *key)
     }
     // Accepting the old Original preset stored every visual default. Let
     // Modern replace that set as a whole, while retaining custom combinations.
-    const bool original = enhancement_get("enh_hdvehicles") == "off" &&
-                          enhancement_get("enh_menufill") == "off" &&
-                          enhancement_get("enh_scaling") == "sharp" &&
-                          enhancement_get("enh_mapzoom") == "1" &&
-                          enhancement_get("enh_uisize") == "1";
-    if (value.empty() || original) {
-        if (!strcmp(key, "enh_hdvehicles")) return "2";
-        if (!strcmp(key, "enh_menufill")) return "backdrop";
-    }
+    const bool vehicles = !strcmp(key, "enh_hdvehicles");
+    if ((vehicles || !strcmp(key, "enh_menufill")) &&
+        (value.empty() || (enhancement_get("enh_modern_choices") != "1" && original_values())))
+        return vehicles ? "2" : "backdrop";
     return value;
 }
 
@@ -90,7 +134,7 @@ static void configure(const char *data, bool bundle, bool test)
         }
     }
     current = choose(display.w, display.h, mode, getenv("MO_SIDEBAR_SCALE"), getenv("MO_GRAPHICS"));
-    ra2_enhancements_store(setting, test ? nullptr : enhancement_set);
+    ra2_enhancements_store(setting, test ? nullptr : save_settings);
     const int rows = ra2_enh_sidebar_rows_for(current.lines);
     const int width = play_width(current, rows);
     fprintf(stderr, "mo-display: %dx%d points, play %dx%d, sidebar %d rows, %s\n",

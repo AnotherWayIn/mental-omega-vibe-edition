@@ -92,10 +92,17 @@ struct Channel {
         return same(source,peer) ? msg[3] : 0;
     }
 };
+static NSAlert *connection_timeout(bool host) {
+    NSString *next=host ?
+        @"The link expired after five minutes. Choose Tailscale → Host Game to send a new private link." :
+        @"The host didn’t respond within 30 seconds. If their “Link copied” window is still open, try the same link again. Otherwise, ask them for a new link.";
+    return mo_alert(host ? @"Invitation expired" : @"No response from the host",
+        [next stringByAppendingString:@"\n\nBoth Macs need Vibe Edition build " @MO_EDITION_BUILD @" and a Tailscale connection to each other on UDP 26308."]);
+}
 static bool pair(Channel &ch,bool host,NSString *secret) {
     NSAlert *waiting=mo_alert(host ? @"Link copied" : @"Connecting to the host",
-        host ? @"Send the link privately. Your friend can open it on their Mac or paste it into Tailscale → Join via Link. Keep this window open. The link expires in five minutes." :
-               @"Checking the connection and confirming the host’s game version…");
+        host ? @"Keep this window open. The link expires in five minutes. Send it privately to one player. They can open it on their Mac or paste it unchanged into Tailscale → Join via Link." :
+               @"Checking the connection and the host’s game version for up to 30 seconds. The host should keep their “Link copied” window open.");
     [waiting addButtonWithTitle:@"Cancel"];
     NSModalSession session=[NSApp beginModalSessionForWindow:waiting.window];
     using Clock=std::chrono::steady_clock;
@@ -123,8 +130,7 @@ static bool pair(Channel &ch,bool host,NSString *secret) {
         [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.04]];
     }
     [NSApp endModalSession:session]; [waiting.window orderOut:nil];
-    if (timeout) [mo_alert(@"No response from the other Mac",
-        @"Create a fresh link. Both Macs need build " @MO_EDITION_BUILD @" and a Tailscale connection to each other on UDP 26308.") runModal];
+    if (timeout) [connection_timeout(host) runModal];
     return connected;
 }
 static NSString *copy_offer(in_addr advertised,NSString *secret) {
@@ -158,17 +164,33 @@ static NSString *copy_offer(in_addr advertised,NSString *secret) {
     }
     return nil;
 }
-static NSString *paste_invite() {
+// A link from macOS is untrusted. Never put it in an editor or echo it in an
+// error. Only text entered directly by the player survives a correction.
+template<class Present>
+static bool read_invite(NSString *external,in_addr &remote,NSString **secret,NSString **name,Present present) {
+    if (external) {
+        if (parse(external,remote,secret,name)) return true;
+        NSAlert *bad=mo_alert(@"Check the link",
+            @"Ask the host for a complete invitation for Vibe Edition " @MO_EDITION_VERSION @" build " @MO_EDITION_BUILD @". You can paste it manually.");
+        [bad addButtonWithTitle:@"Back"].keyEquivalent=@"\033";
+        [bad addButtonWithTitle:@"Paste a Link…"];
+        if (present(bad)!=NSAlertSecondButtonReturn) return false;
+    }
     NSAlert *join=mo_alert(@"Join a Tailscale game",
-        @"Paste your friend’s link while their waiting window is open. You’ll review the invitation before connecting.");
+        @"Paste the complete link while the host’s “Link copied” window is open. Leave the prefix unchanged. You’ll review the invitation before connecting.");
     NSTextField *field=[[NSTextField alloc] initWithFrame:NSMakeRect(0,0,370,26)];
-    field.placeholderString=[prefix stringByAppendingString:@"…"];
+    field.placeholderString=@"mo-native://… or mo-native-public://…";
+    field.accessibilityLabel=@"Tailscale invitation link";
     mo_brand(join,field);
     join.window.initialFirstResponder=field;
     [join addButtonWithTitle:@"Review Invite"];
-    [join addButtonWithTitle:@"Back"];
-    if (choose(join)!=NSAlertFirstButtonReturn) return nil;
-    return field.stringValue;
+    [join addButtonWithTitle:@"Back"].keyEquivalent=@"\033";
+    while (present(join)==NSAlertFirstButtonReturn) {
+        if (parse(field.stringValue,remote,secret,name)) return true;
+        join.informativeText=@"Check the complete link, including its prefix. Both Macs need Vibe Edition " @MO_EDITION_VERSION @" build " @MO_EDITION_BUILD @". Edit the link or paste a new one.";
+        [join layout];
+    }
+    return false;
 }
 static bool start(NSString *invitation=nil) {
     in_addr self{},remote{};
@@ -183,14 +205,9 @@ static bool start(NSString *invitation=nil) {
         NSInteger choice=choose(a)-NSAlertFirstButtonReturn;
         if (choice!=0 && choice!=1) return false;
         host=choice==0;
-        if (!host && !(invitation=paste_invite())) return false;
     }
     NSString *secret=nil,*name=nil;
-    if (!host && !parse(invitation,remote,&secret,&name)) {
-        [mo_alert(@"Check the link",
-            @"Use a fresh Tailscale invitation. Both Macs need Vibe Edition " @MO_EDITION_VERSION @" build " @MO_EDITION_BUILD @".") runModal];
-        return false;
-    }
+    if (!host && !read_invite(invitation,remote,&secret,&name,choose)) return false;
 #ifdef MO_LOCAL_PANEL_TEST
     test=true;
     self.s_addr=htonl(INADDR_LOOPBACK);

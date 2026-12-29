@@ -8,6 +8,7 @@ Use --pilot to check map placement and gameplay without collecting FPS.
 import argparse
 from collections import Counter
 from diagnostics.artwork import check_art, needs_art
+from diagnostics.window_helper import window_helper
 import hashlib
 import json
 import os
@@ -117,7 +118,8 @@ CratesAppear=no
             launch.extend(['--env',key+'='+str(value)])
         subprocess.run([*launch,app.parent,'--args',*cmd[1:]],check=True,cwd=directory,timeout=370)
         return directory
-    with raw.open('w') as out, subprocess.Popen(cmd,env=env,cwd=directory,stdout=out,stderr=subprocess.STDOUT) as game:
+    with window_helper(not opts.pilot) as helper, raw.open('w') as out, subprocess.Popen(
+            cmd,env=env,cwd=directory,stdout=out,stderr=subprocess.STDOUT) as game:
         try:
             if not opts.pilot:
                 # Bring forward just the newly launched benchmark window.
@@ -125,7 +127,7 @@ CratesAppear=no
                 with raw.open(errors='replace') as trace:
                     while game.poll() is None and time.monotonic()<limit:
                         if 'mo-window: windowed' in trace.read():
-                            subprocess.run([HERE.parent/'vibe34/show-test',str(game.pid),exe],timeout=8,check=True)
+                            subprocess.run([helper,'show',str(game.pid),exe],timeout=8,check=True)
                             break
                         time.sleep(.2)
             assert game.wait(timeout=370)==0

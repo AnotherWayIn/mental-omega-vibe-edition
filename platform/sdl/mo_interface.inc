@@ -2,6 +2,7 @@
 // Presentation only. The running dialog remains responsible for hit testing,
 // keyboard focus, timers, selection, edit contents and all game settings.
 #include "mo_interface.hpp"
+#include "mo_overlay_texture.hpp"
 #include "mo_controls.h"
 #include "mo_map_preview.hpp"
 #include "mo_era.hpp"
@@ -56,22 +57,15 @@ struct MOMenu {
         for (auto &e:cache) {
             if (!e.frame) {slot=&e;break;}
             if (style==e.style && size==e.size && w==e.width && lines==e.lines && e.name==s) {
-                e.frame=tick; return e.tex;
+                if (mo_overlay::reuse(e.tex,e.frame,tick)) return e.tex;
+                slot=&e;
+                break;
             }
             if (e.frame<slot->frame) slot=&e;
         }
         auto b=mo_interface_art(reinterpret_cast<const uint16_t *>(s.c_str()),style,size,w,lines);
-        SDL_Texture *tex=nullptr;
-        if (b.pixels) {
-            tex=SDL_CreateTexture(renderer,SDL_PIXELFORMAT_RGBA32,SDL_TEXTUREACCESS_STATIC,b.w,b.h);
-            if (tex) {
-                SDL_UpdateTexture(tex,nullptr,b.pixels,b.w*4);
-                SDL_SetTextureBlendMode(tex,SDL_BLENDMODE_BLEND_PREMULTIPLIED);
-                SDL_SetTextureScaleMode(tex,SDL_SCALEMODE_LINEAR);
-            }
-            free(b.pixels);
-        }
         if (slot->tex) SDL_DestroyTexture(slot->tex);
+        SDL_Texture *tex=mo_overlay::upload(renderer,b,true);
         *slot={s,style,size,w,lines,tex,tick};return tex;
     }
     SDL_FRect box(float x,float y,float w,float h) const {
@@ -533,7 +527,7 @@ struct MOMenu {
             label(body,444,y+23,147,82,11.8,muted,MO_HELP,0,6);
         };
         section(32512,66,u"arrow.counterclockwise",u"Original",
-                u"Resets zoom and interface size to 1×. Restores classic controls and sharp scaling.");
+                u"Resets zoom, controls and scaling. For original art, choose Classic in Graphics & Display.");
         fill(444,202,147,.7,edge,125);
         section(32513,227,u"sparkles",u"Enhanced",
                 u"Enables vertical sync, smooth scaling, blurred menu backgrounds, Shift queues and 2× vehicles.");
@@ -581,10 +575,12 @@ struct MOMenu {
         int tint=blue?0x9fd8ff:0xffaf8e;
         float x=c.x,y=c.y,w=c.w,h=c.h;
         auto *t=fetch(u"Stormfront",MO_ART);
-        SDL_FRect src=blue?SDL_FRect{t->w*.34f,0,t->w*.60f,t->h*.422f}:
-                           SDL_FRect{0,t->h*.42f,t->w*.71f,t->h*.497f};
-        auto dst=box(x,y,w,h);
-        SDL_RenderTexture(renderer,t,&src,&dst);
+        if (t) {
+            SDL_FRect src=blue?SDL_FRect{t->w*.34f,0,t->w*.60f,t->h*.422f}:
+                               SDL_FRect{0,t->h*.42f,t->w*.71f,t->h*.497f};
+            auto dst=box(x,y,w,h);
+            SDL_RenderTexture(renderer,t,&src,&dst);
+        } else fill(x,y,w,h,ink);
         shade(x,y,w,h,blue?0x101f43:0x44191b,255,hot(c)?35:127,true);
         border(x,y,w,h,hot(c)?white:tint);
         fill(x,y+18,2,h-36,tint);

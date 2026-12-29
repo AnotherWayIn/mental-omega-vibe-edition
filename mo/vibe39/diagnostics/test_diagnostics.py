@@ -23,7 +23,7 @@ from diagnostics.artwork import LOADS, check_art, needs_art
 import run_clock
 from lan_report import counters, render, PLACE
 from trace_buffer import TraceBuffer
-from verify_pair import window_conditions, coverage
+from verify_pair import artwork_version, window_conditions, coverage
 from game_session import one_match
 from handoff.retest import run_case
 
@@ -80,7 +80,7 @@ class ArtworkTests(unittest.TestCase):
         for folder in ('dev53','dev143','dev144backup','trial393-dev53','ready393'):
             self.assertFalse(window_conditions(old,executable=Path(folder)/self.EXE))
         for folder in ('dev144','dev150','trial394-dev107','trial394-dev144','ready394',
-                       'trial395-dev185','ready395','ready396'):
+                       'trial395-dev185','ready395','ready396','ready397'):
             with self.assertRaises(ValueError):
                 window_conditions(old,executable=Path(folder)/self.EXE)
         with tempfile.TemporaryDirectory() as directory:
@@ -92,6 +92,9 @@ class ArtworkTests(unittest.TestCase):
             self.assertTrue(needs_art('',build='39.4'))
             self.assertTrue(needs_art('',build='39.5'))
             self.assertTrue(needs_art('',build='39.6'))
+            self.assertTrue(needs_art('',build='39.7'))
+            (exe.parent.parent/'Info.plist').write_bytes(plistlib.dumps({'CFBundleVersion':'39.7'}))
+            self.assertTrue(needs_art('',executable=exe))
             (exe.parent.parent/'Info.plist').write_bytes(plistlib.dumps({'CFBundleVersion':'39.6'}))
             self.assertTrue(needs_art('',executable=exe))
             (exe.parent.parent/'Info.plist').write_bytes(plistlib.dumps({'CFBundleVersion':'39.5'}))
@@ -100,6 +103,25 @@ class ArtworkTests(unittest.TestCase):
             self.assertTrue(needs_art('',executable=Path('ready395')/self.EXE))
             self.assertFalse(needs_art('',executable=exe,build='39.3'))
             self.assertTrue(needs_art('',executable=Path('dev144')/self.EXE,build='39'))
+
+    def test_artwork_label_tracks_recorded_executable(self):
+        from hashlib import sha256
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder)
+            exe=root/self.EXE
+            exe.parent.mkdir(parents=True)
+            exe.write_bytes(b'new build')
+            (exe.parent.parent/'Info.plist').write_bytes(plistlib.dumps({'CFBundleVersion':'39.7'}))
+            current=sha256(exe.read_bytes()).hexdigest()
+            self.assertEqual(artwork_version(exe,current,root),'39.7')
+            for name,version,role in [('ready394','39.4','private'), ('trial395-dev185','39.5','public'),
+                                      ('ready396','39.6','public'), ('ready397','39.7','private')]:
+                digest=sha256(name.encode()).hexdigest()
+                path=root/name/('trial.json' if name.startswith('trial') else 'evidence.json')
+                path.parent.mkdir()
+                path.write_text(json.dumps({'revision':version,'hashes':{role:digest,'archive':'a'*64}}))
+                self.assertEqual(artwork_version(exe,digest,root),version)
+            self.assertIsNone(artwork_version(exe,'a'*64,root))
 
     def test_live_loads_required_and_fallback_forbidden(self):
         live = '\n'.join(LOADS)+'\n'+self.BANK+self.ACTIVE
@@ -302,7 +324,8 @@ class SeriesTests(unittest.TestCase):
     def test_only_one_released_revision_per_match(self):
         with tempfile.TemporaryDirectory() as directory, patch('large_lan.HERE',Path(directory)):
             for number,(where,rev) in enumerate([('ready','39.1'),('ready392','39.2'),('ready393','39.3'),
-                                                  ('ready394','39.4'),('ready395','39.5'),('ready396','39.6')]):
+                                                  ('ready394','39.4'),('ready395','39.5'),('ready396','39.6'),
+                                                  ('ready397','39.7')]):
                 path=Path(directory)/'patch'/where
                 path.mkdir(parents=True)
                 hashes=dict(private=f'{2*number+1:x}'*64,public=f'{2*number+2:x}'*64)
@@ -324,6 +347,8 @@ class SeriesTests(unittest.TestCase):
                 released_pair(lines('9'*64,'8'*64))
             with self.assertRaises(AssertionError):
                 released_pair(lines('b'*64,'a'*64))
+            with self.assertRaises(AssertionError):
+                released_pair(lines('d'*64,'c'*64))
 
     def test_trial_edition_and_version_pins(self):
         with tempfile.TemporaryDirectory() as directory, patch('large_lan.HERE',Path(directory).resolve()):

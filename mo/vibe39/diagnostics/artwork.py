@@ -5,7 +5,8 @@ import plistlib
 import re
 
 
-WORLD_RELEASES = ('39.4', '39.5', '39.6')
+WORLD_RELEASES = ('39.4', '39.5', '39.6', '39.7')
+WORLD_FOLDERS = tuple('ready'+build.replace('.', '') for build in WORLD_RELEASES)
 LOADS = (
     'mo-atlas: loaded damage layer 2560x2048',
     'mo-atlas: loaded 448 turret projections 1536x2560',
@@ -35,7 +36,7 @@ def needs_art(text, *, executable=None, build=None):
     for contents in paths:
         for part in contents.parts:
             stage = re.fullmatch(r'dev([1-9][0-9]*)', part)
-            if ((stage and int(stage[1]) >= 144) or part in ('ready394','ready395','ready396') or
+            if ((stage and int(stage[1]) >= 144) or part in WORLD_FOLDERS or
                     re.fullmatch(r'trial39[45]-dev[1-9][0-9]*', part)):
                 return True
         if build is None and (contents/'Info.plist').is_file() and bundle_version(contents) in WORLD_RELEASES:

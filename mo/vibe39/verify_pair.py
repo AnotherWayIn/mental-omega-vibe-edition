@@ -5,11 +5,12 @@ Usage: python -B mo/vibe39/verify_pair.py mo/vibe39/paired.log 20 2440 --mixer
        python -B mo/vibe39/verify_pair.py mo/vibe39/hide.log 60 2120 --map 2 --hidden
 
 Use --check-coverage to audit a prior run's full presentation stream without
-requiring newer artwork. New 39.4, 39.5 and dev144+ runs require both checks.
+requiring newer artwork. Versions from 39.4 and dev144+ require both checks.
 """
 import argparse
 from bisect import bisect_right
 from hashlib import sha256
+import json
 from pathlib import Path
 import re
 import sys
@@ -18,7 +19,7 @@ here=Path(__file__).resolve().parent
 # Import this build's delivery checks before adding the older tools. The
 # latter directory also contains a pair.py with a different action script.
 from pair import verify as actions, check_hidden
-from diagnostics.artwork import check_art, needs_art
+from diagnostics.artwork import WORLD_FOLDERS, WORLD_RELEASES, bundle_version, check_art, needs_art
 sys.path.insert(0,str(here.parent/'lan37'))
 import verify
 from metrics import Profile
@@ -41,6 +42,29 @@ def movement(text,steps):
     tick=next((k for k in range(381,420) if points[k]!=points[380]),None)
     if tick is not None:
         print('First visible host GI movement',tick-380,'ticks, %.1f ms after order'%((steps[tick]-steps[380])/1e6))
+
+
+def artwork_version(executable, digest, patch_dir=here/'patch'):
+    """Label an archived capture by hash, even when its app has since changed."""
+    receipts = [(rev, patch_dir/folder/'evidence.json') for rev, folder in zip(WORLD_RELEASES, WORLD_FOLDERS)]
+    receipts.append(('39.5', patch_dir/'trial395-dev185/trial.json'))
+    receipts.extend(('39.4', trial) for trial in patch_dir.glob('trial394-dev*/trial.json'))
+    for revision, receipt in receipts:
+        if not receipt.is_file():
+            continue
+        data = json.loads(receipt.read_bytes())
+        if data.get('revision') == revision and any(
+                data['hashes'].get(role) == digest for role in ('private', 'public')):
+            return revision
+    # A clean checkout has no local release receipts. The installed version
+    # applies only when the executable still matches the original recording.
+    contents = executable.parent.parent
+    if ((contents/'Info.plist').is_file() and executable.is_file() and
+            sha256(executable.read_bytes()).hexdigest() == digest):
+        build = bundle_version(contents)
+        if build in WORLD_RELEASES:
+            return build
+    return None
 
 
 def window_conditions(text,allow_hidden=False,*,executable=None):
@@ -91,20 +115,13 @@ def run(a):
     assert 'PASS LAN, chat, AI, group orders and matching CRCs' in result and 'Traceback' not in result
     assert 'PASS shared start send interval and delay' in result
     actions(directory,a.frames,a.map)
-    [alpha]=re.findall(r'^Alpha exe (.+) sha256 [a-f0-9]{64}$',result,re.M)
+    [(alpha, alpha_hash)]=re.findall(r'^Alpha exe (.+) sha256 ([a-f0-9]{64})$',result,re.M)
     modern=window_conditions((directory/'Alpha/run.log').read_text(errors='replace'),
                              allow_hidden=a.hidden or a.minimized,executable=alpha)
     if modern:
-        # Preserve the historical metrics text for the sealed world builds.
-        # Check the trial receipt to label a 39.5 replay even after an upgrade.
-        trial=Path(__file__).resolve().parent/'patch/trial395-dev185/trial.json'
-        release='39.4'
-        if trial.is_file():
-            import json
-            if any('Alpha exe '+alpha+' sha256 '+v in result.splitlines()
-                   for v in json.loads(trial.read_bytes())['hashes'].values()):
-                release='39.5'
-        print('PASS all four',release,'Modern artwork acknowledgements and live atlas')
+        release=artwork_version(Path(alpha), alpha_hash)
+        label = release + ' ' if release else ''
+        print(f'PASS all four {label}Modern artwork acknowledgements and live atlas')
     if a.hidden:
         assert 'PASS native Hide and Unhide' in result and 'PASS hidden match resumed' not in result
         ops=re.findall(r'^Confirmed (hide|unhide) for Alpha PID (\d+)$',result,re.M)

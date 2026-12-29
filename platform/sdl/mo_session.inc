@@ -40,37 +40,7 @@ static NSArray *mo_reserve() {
 #include "mo_identity.inc"
 #include "mo_tailnet.inc"
 #include "mo_graphics.inc"
-static bool mo_mission() {
-    NSString *path=[NSBundle.mainBundle pathForResource:@"Missions" ofType:@"tsv" inDirectory:@"Game"];
-    NSString *lines=path ? [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:nil] : nil;
-    NSPopUpButton *missions=[[NSPopUpButton alloc] initWithFrame:NSMakeRect(0,40,405,28) pullsDown:NO];
-    for (NSString *line in [lines componentsSeparatedByString:@"\n"]) {
-        NSArray *parts=[line componentsSeparatedByString:@"\t"];
-        if (parts.count!=2) continue;
-        [missions addItemWithTitle:parts.lastObject];
-        missions.lastItem.representedObject=parts.firstObject;
-    }
-    if (missions.numberOfItems==0) {
-        [mo_alert(@"Mission list unavailable", @"The Game folder is missing its mission index.") runModal];
-        return false;
-    }
-    NSPopUpButton *level=[[NSPopUpButton alloc] initWithFrame:NSMakeRect(0,0,405,28) pullsDown:NO];
-    [level addItemsWithTitles:@[@"Easy",@"Normal",@"Hard"]];
-    [level selectItemAtIndex:1];
-    NSAlert *choose=mo_alert(@"Choose a mission", @"Choose a mission and difficulty. Campaigns are experimental. Objectives, triggers and saves can still fail.");
-    NSView *panel=[[NSView alloc] initWithFrame:NSMakeRect(0,0,405,70)];
-    [panel addSubview:missions];
-    [panel addSubview:level];
-    mo_brand(choose,panel);
-    [choose addButtonWithTitle:@"Start Mission"];
-    [choose addButtonWithTitle:@"Back"];
-    if ([choose runModal]!=NSAlertFirstButtonReturn) return false;
-    NSString *entry=missions.selectedItem.representedObject;
-    if (!entry.length) return false;
-    setenv("MO_MISSION_ID",entry.UTF8String,1);
-    setenv("MO_DIFFICULTY",level.indexOfSelectedItem==0 ? "0" : level.indexOfSelectedItem==2 ? "2" : "1",1);
-    return true;
-}
+#include "mo_mission.inc"
 extern "C" bool mo_native_session() {
     @autoreleasepool {
         if (getenv("MO_CNCNET_PAIR") || getenv("RA2_NATIVE_INPUT_SCRIPT")) return true;
@@ -82,7 +52,7 @@ extern "C" bool mo_native_session() {
                 if (mo_link::start(link)) return true;
                 continue;
             }
-            NSAlert *choice=mo_alert(@MO_EDITION_TITLE, @"3.3.6   ·   Apple Silicon");
+            NSAlert *choice=mo_alert(@MO_EDITION_TITLE, mo_video::summary());
             mo_brand(choice);
             for (NSString *s in @[@"Play Offline or LAN",@"Choose Mission…",@"Tailscale…",@"CnCNet…",@"Graphics & Display…",@"Quit"])
                 [choice addButtonWithTitle:s];

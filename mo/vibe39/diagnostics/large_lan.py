@@ -28,7 +28,7 @@ sys.path.insert(0, str(HERE))
 import pair
 import run_clock
 from verify_pair import Profile, pace
-from diagnostics.artwork import check_art, needs_art
+from diagnostics.artwork import WORLD_RELEASES, check_art, needs_art
 from diagnostics.check_upgrade import IDENTITIES
 
 
@@ -37,7 +37,8 @@ INDEX = 141  # mo-index on the supplied builds, not the map's menu sort order
 SIDES = (3, 4, 6, 7, 9, 10)
 OTHER_SIDES = tuple(country for country in range(12) if country not in SIDES)
 PLAYERS = ('Alpha', 'Bravo')
-RELEASES = {'39.1':'ready','39.2':'ready392','39.3':'ready393','39.4':'ready394','39.5':'ready395','39.6':'ready396'}
+RELEASES = {'39.1':'ready','39.2':'ready392','39.3':'ready393'}
+RELEASES.update({rev:'ready'+rev.replace('.','') for rev in WORLD_RELEASES})
 # The handoff case repeatedly hits the end of training. The burst case
 # exercises adding units to a live queue using the same 24 orders.
 HANDOFF = ['2010 click @tab=2', *(f'{2050+75*i} click @cameo=E1' for i in range(24))]

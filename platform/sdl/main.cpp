@@ -41,6 +41,7 @@ extern "C" void mo_prepare_invitations();
 #include <string.h>
 #include <strings.h>
 #include <sys/stat.h>
+#include <map>
 #include <string>
 #include <vector>
 #include <algorithm>
@@ -152,9 +153,9 @@ void switch_mod(const char *name)
                                  "The mod you chose is used the next time you open RA2.", app_window);
     }
 }
-void enhancement_set(const char *key, const char *value)
+void enhancement_set(const std::map<std::string, std::string> &updates)
 {
-    app_settings.values[key] = value;
+    for (const auto &kv : updates) app_settings.values[kv.first] = kv.second;
     app_settings.save();
 }
 }
@@ -162,7 +163,7 @@ void enhancement_set(const char *key, const char *value)
 #ifdef RA2_NATIVE_GAME
 #include <string>
 extern "C" int ra2_enh_sidebar_height(int screen_height);   // platform/sdl/enhancements.cpp
-void ra2_enhancements_store(std::string (*get)(const char *), void (*set)(const char *, const char *));
+void ra2_enhancements_store(std::string (*get)(const char *), void (*set)(const std::map<std::string, std::string> &));
 
 // A plain launch (not the packaged app: Linux, and a terminal start on the Mac) keeps the same
 // settings file and the same Enhancements page as the app, so a choice made on the page survives a

@@ -16,6 +16,7 @@
 #include <string.h>
 #include <string>
 #include <map>
+#include <set>
 #include <vector>
 #if defined(__APPLE__)
 #include <TargetConditionals.h>
@@ -126,6 +127,9 @@ const std::map<std::string, std::string> &preset_values(bool enhanced)
 }
 
 std::map<std::string, std::string> current, pending;
+// A launcher profile can temporarily replace saved values. Only the controls
+// the player explicitly used belong in the shared settings file.
+std::set<std::string> edited_rows;
 std::string (*store_get)(const char *key) = nullptr;
 // Mods (lane C16, level 2): the last row, "Mod", lists None and the mod folders the app found
 // (main.cpp: Mods/<name> in the app's folder and the game folder). The mod running is the one the
@@ -140,7 +144,7 @@ bool (*mod_info)(const char *folder, std::string *name, std::string *description
 std::vector<std::string> mod_titles, mod_descriptions;   // beside mod_names
 bool mod_restarts = true;               // the app starts again for a new mod (not on iOS: at the next start)
 bool mod_row() { return mod_list != nullptr; }
-void (*store_set)(const char *key, const char *value) = nullptr;
+void (*store_set)(const std::map<std::string, std::string> &) = nullptr;
 bool loaded = false;
 
 const Row *find_row(const std::string &key)
@@ -179,14 +183,18 @@ void set_value(std::map<std::string, std::string> &s, const std::string &key, co
     if (r && valid(*r, value)) s[key] = value;
 }
 
-void apply()
+void apply(bool startup)
 {
-    const std::string &scaling = current["scaling"];
-    ra2_host_set_picture_scaling(scaling == "nearest" ? 1 : scaling == "smooth" ? 2 : 0);
-    ra2_host_set_vsync(current["vsync"] == "on");
-    ra2_host_set_menu_fill(current["menufill"] == "backdrop" ? 1 : current["menufill"] == "fit" ? 2 : 0);
-    ra2_host_set_touch_hold(atoi(current["holdtime"].c_str()));
-    ra2_host_set_touch_oneshot(current["oneshot"] == "on");
+    if (startup || edited_rows.count("scaling")) {
+        const std::string &scaling = current["scaling"];
+        ra2_host_set_picture_scaling(scaling == "nearest" ? 1 : scaling == "smooth" ? 2 : 0);
+    }
+    // An explicit Off disables automatic LAN pacing. Other edits leave it alone.
+    if (startup || edited_rows.count("vsync")) ra2_host_set_vsync(current["vsync"] == "on");
+    if (startup || edited_rows.count("menufill"))
+        ra2_host_set_menu_fill(current["menufill"] == "backdrop" ? 1 : current["menufill"] == "fit" ? 2 : 0);
+    if (startup || edited_rows.count("holdtime")) ra2_host_set_touch_hold(atoi(current["holdtime"].c_str()));
+    if (startup || edited_rows.count("oneshot")) ra2_host_set_touch_oneshot(current["oneshot"] == "on");
 }
 
 void load()
@@ -328,7 +336,7 @@ std::string preset_of(const std::map<std::string, std::string> &s)
 }  // namespace
 
 // Where the app keeps its settings (main.cpp, app mode); without it nothing is saved.
-void ra2_enhancements_store(std::string (*get)(const char *), void (*set)(const char *, const char *))
+void ra2_enhancements_store(std::string (*get)(const char *), void (*set)(const std::map<std::string, std::string> &))
 {
     store_get = get;
     store_set = set;
@@ -337,7 +345,7 @@ void ra2_enhancements_store(std::string (*get)(const char *), void (*set)(const 
 void ra2_enhancements_start()
 {
     load();
-    apply();
+    apply(true);
 }
 
 // Mods (lane C16): the folders to list, the mod the game runs ("" for none) and what a different
@@ -392,6 +400,7 @@ const char *ra2_enh_preset(void)
 void ra2_enh_begin(void)
 {
     load();
+    edited_rows.clear();
     pending = current;
     pending["fullscreen"] = ra2_host_is_fullscreen() ? "on" : "off";
     if (mod_row()) {
@@ -449,9 +458,18 @@ void ra2_enh_set_value(int i, int k)
     }
     if (i < 0 || i >= ra2_enh_rows() || automatic(row_at(i))) return;
     const Row &r = row_at(i);
-    if (k >= 0 && k < (int)r.values.size()) pending[r.key] = r.values[k];
+    if (k >= 0 && k < (int)r.values.size()) {
+        pending[r.key] = r.values[k];
+        if (r.preset) edited_rows.insert(r.key);
+    }
 }
-void ra2_enh_set_preset(int enhanced) { set_value(pending, "preset", enhanced ? "enhanced" : "original"); }
+void ra2_enh_set_preset(int enhanced)
+{
+    for (const auto &kv : preset_values(enhanced != 0)) {
+        pending[kv.first] = kv.second;
+        edited_rows.insert(kv.first);
+    }
+}
 void ra2_enh_accept(void)
 {
     bool full = pending["fullscreen"] == "on";
@@ -459,11 +477,17 @@ void ra2_enh_accept(void)
     std::string mod = pending["mod"];
     pending.erase("mod");
     current = pending;
-    apply();
+    apply(false);
     if (!ra2_host_touch() && full != ra2_host_is_fullscreen()) ra2_host_set_fullscreen(full);
-    if (store_set)
-        for (const Row &r : rows())
-            if (r.preset) store_set((std::string("enh_") + r.key).c_str(), current[r.key].c_str());
+    if (store_set && !edited_rows.empty()) {
+        // Apply one coherent edit. In particular, a profile migration needs
+        // to know which values were explicitly chosen in this same dialog.
+        std::map<std::string, std::string> updates;
+        for (const auto &key : edited_rows)
+            updates.emplace("enh_" + key, current.at(key));
+        store_set(updates);
+    }
+    edited_rows.clear();
     fprintf(stderr, "enhancements: accepted vsync %s, scaling %s, interface %sx, map zoom %sx, menu fill %s, queue five %s, controls %s, fullscreen %s\n",
             current["vsync"].c_str(), current["scaling"].c_str(), current["uisize"].c_str(), current["mapzoom"].c_str(),
             current["menufill"].c_str(), current["queuefive"].c_str(), current["controls"].c_str(), full ? "on" : "off");

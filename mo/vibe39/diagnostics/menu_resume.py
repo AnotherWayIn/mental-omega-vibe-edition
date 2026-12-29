@@ -21,6 +21,10 @@ import struct
 import subprocess
 import tempfile
 import time
+if __package__:
+    from .window_helper import window_helper
+else:
+    from window_helper import window_helper
 
 
 HERE = Path(__file__).resolve().parent
@@ -165,8 +169,6 @@ def verify(root, click=False):
 
 def exercise(app, click=False):
     exe = (app/'Contents/MacOS/MentalOmega').resolve(strict=True)
-    helper = (HERE/'hide').resolve(strict=True)
-    activate = (HERE.parents[1]/'vibe34/show-test').resolve(strict=True)
     root = Path(tempfile.mkdtemp(dir=HERE, prefix='menu-resume-'))
     print(root, flush=True)
     print('Executable SHA-256', hashlib.sha256(exe.read_bytes()).hexdigest(), flush=True)
@@ -194,7 +196,7 @@ def exercise(app, click=False):
     cmd = [exe, '--data-dir', exe.parents[1]/'Resources/Game', '--write-dir='+str(w),
            '--input-script='+str(script), '--game-args=-noaudio -CD.', '--run-to=never', '--run-seconds=130']
     log = root/'run.log'
-    with log.open('w') as out, subprocess.Popen(cmd, cwd=root, env=env, stdout=out,
+    with window_helper() as helper, log.open('w') as out, subprocess.Popen(cmd, cwd=root, env=env, stdout=out,
             stderr=subprocess.STDOUT, start_new_session=True) as game:
         def wait_for(pattern, timeout):
             until = time.monotonic()+timeout
@@ -207,7 +209,7 @@ def exercise(app, click=False):
         try:
             pid = str(game.pid)
             wait_for('reached menu ', 105)
-            subprocess.run([activate, pid, exe], check=True, timeout=5)
+            subprocess.run([helper, 'show', pid, exe], check=True, timeout=5)
             wait_for('reached menu-settled', 12)
             wait_for(DUMP.pattern+r'(?:[^\n]*\n)*?mo-present ', 6)
             subprocess.run([helper, 'hide', pid, exe], check=True, timeout=5)

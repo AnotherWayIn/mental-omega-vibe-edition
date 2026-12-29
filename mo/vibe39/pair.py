@@ -6,6 +6,7 @@ from configparser import ConfigParser
 from pathlib import Path
 import os, sys, argparse, re, tempfile, time, hashlib, subprocess
 from game_session import one_match
+from diagnostics.window_helper import window_helper
 here=Path(__file__).resolve().parent
 project=here.parents[1]
 sys.path.insert(0,str(project/'yr/tests'))
@@ -16,9 +17,6 @@ sys.path.insert(0,str(here.parent/'lan31'))
 from match import config,script,orders
 sys.path.append(str(here.parent))
 from loopback_inputs import sync_loopback_inputs
-
-visibility_helper=here/'diagnostics/hide'
-
 
 def check_hidden(log):
     # This test uses native application Hide, never the window's minimize path.
@@ -165,8 +163,6 @@ def run():
     if a.hide:
         if not __debug__ or not a.visible or a.fullscreen or a.coop or a.frames<2000:
             parser.error('--hide needs assertions, a visible windowed standard match and 2000+ frames')
-        if not visibility_helper.is_file():
-            parser.error('build diagnostics/hide as shown in diagnostics/hide.mm')
     if a.late and (not a.change_level or a.change_level==a.level or a.coop):
         parser.error('--late needs a change of level in a standard match')
     if a.switch_islands:
@@ -181,19 +177,24 @@ def run():
     if a.coop:a.map=760
     app=a.app.resolve()/'Contents'
     binary=a.binary.resolve() if a.binary else app/'MacOS/MentalOmega'
-    host=binary
     if b'RA2_NATIVE_TEST_LAN_LOOPBACK' not in binary.read_bytes():
         parser.error('--lan needs a binary with RA2_NATIVE_TEST_LAN_LOOPBACK')
     if not 27000<=a.port<=65527:
         parser.error('select a private test range starting at port 27000..65527')
-    (here/'repro').mkdir(exist_ok=True)
-    profile=Path(tempfile.mkdtemp(dir=here/'repro',prefix='run-'))
-    print(profile,flush=True)
-    print('sha256',hashlib.sha256(binary.read_bytes()).hexdigest(),flush=True)
     if a.observe_usage and not a.buffer_trace:
         parser.error('--observe-usage requires --buffer-trace')
     if a.lobby_hold and (not 0<a.lobby_hold<=30 or not a.mixer or a.switch_islands or a.late or a.coop):
         parser.error('--lobby-hold requires a standard --mixer match and 0–30 seconds')
+    with window_helper(visible_index is not None) as helper:
+        return run_match(a, app, binary, visible_index, helper)
+
+
+def run_match(a, app, binary, visible_index, helper):
+    host=binary
+    (here/'repro').mkdir(exist_ok=True)
+    profile=Path(tempfile.mkdtemp(dir=here/'repro',prefix='run-'))
+    print(profile,flush=True)
+    print('sha256',hashlib.sha256(binary.read_bytes()).hexdigest(),flush=True)
     observer=None
     players=[]
     buffers={}
@@ -383,7 +384,7 @@ def run():
                 _,op=pending.pop(0)
                 if players[0].poll() is not None:raise RuntimeError('Host exited during visibility test')
                 print('Request',op,'after CRC',t,flush=True)
-                subprocess.run([visibility_helper,op,str(players[0].pid),host.resolve()],check=True,timeout=5)
+                subprocess.run([helper,op,str(players[0].pid),host.resolve()],check=True,timeout=5)
             if visible_index is not None and not activated and not t:
                 name=('Alpha','Bravo')[visible_index]
                 if buffers:
@@ -393,7 +394,7 @@ def run():
                     ready='mo-window: windowed' in log and 'dialog shown #1 ' in log
                 if ready:
                     visible_binary = binary if visible_index else host
-                    result=subprocess.run([here.parent/'vibe34/show-test',str(players[visible_index].pid),visible_binary],timeout=10)
+                    result=subprocess.run([helper,'show',str(players[visible_index].pid),visible_binary],timeout=10)
                     activated=result.returncode==0
             if t>=last+300: print('frame',t,'time',time.monotonic()-start,flush=True);last=t
             if not t and time.monotonic()-start>164:break

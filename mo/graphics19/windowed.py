@@ -24,6 +24,9 @@ from time import monotonic_ns
 
 HERE = Path(__file__).resolve().parent
 sys.dont_write_bytecode = True
+sys.path.insert(0, str(HERE.parent / 'vibe39'))
+from diagnostics.window_helper import window_helper
+from diagnostics.artwork import WORLD_RELEASES
 sys.path.insert(0, str(HERE.parent / 'graphics14'))
 import benchmark
 import report
@@ -106,7 +109,8 @@ def launch(args, *, battle=None, campaign=False):
     bundle = args.app.resolve(strict=True) / 'Contents'
     binary = bundle / 'MacOS/MentalOmega'
     build = str(plistlib.loads((bundle / 'Info.plist').read_bytes())['CFBundleVersion'])
-    check(build in ('19','24','25','26','27','28','29','30','32','33','34','35','36','37','38','39','39.1','39.2','39.3','39.4','39.5','39.6'), f'Expected benchmark build, found {build} in {bundle}')
+    check(build in ('19','24','25','26','27','28','29','30','32','33','34','35','36','37','38',
+                    '39','39.1','39.2','39.3',*WORLD_RELEASES), f'Expected benchmark build, found {build} in {bundle}')
     case = ('battle' if battle else 'campaign' if campaign else 'crowd' if args.crowd else
             'compact' if args.compact else args.graphics)
     normal = campaign or (battle and getattr(args, 'normal', False))
@@ -183,16 +187,17 @@ def launch(args, *, battle=None, campaign=False):
     # Keep writes out of the timed loop. Game-loop timestamps use the same
     # unbuffered stderr reader as build 18. SDL times come from the app.
     lines = []
-    with subprocess.Popen(argv, cwd=path, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as game:
+    request_focus = bool(battle and os.getenv('MO_TEST_SHOW_WINDOW') == '1')
+    with window_helper(request_focus) as helper, subprocess.Popen(
+            argv, cwd=path, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as game:
         timer = Timer(220, game.kill)
         timer.start()
         try:
-            request_focus=battle and os.getenv('MO_TEST_SHOW_WINDOW')=='1'
             for line in game.stdout:
                 lines.append((monotonic_ns(), line))
                 if request_focus and line.startswith(b'mo-window: windowed'):
                     request_focus=False
-                    subprocess.run([HERE.parent/'vibe34/show-test',str(game.pid),binary],timeout=8)
+                    subprocess.run([helper,'show',str(game.pid),binary],timeout=8)
                 if battle and line.startswith(b'mo-present 539 ') and os.environ.get('MO_SAMPLE_BATTLE'):
                     subprocess.Popen(['/usr/bin/sample',str(game.pid),'5','2','-file',str(path/'sample.log')])
             code = game.wait()

@@ -26,34 +26,29 @@ struct RasterClock {
     bool presented(int frame,std::uint64_t now,View v) {
         if (frame<=0 || !v.eligible() || !now) { reset(); return false; }
         auto gap=now-last;
-        if (!adjacent(frame,v) || now<=last || gap>=40'000'000) {
+        if (!adjacent(frame,v) || now<=last || gap>=60'000'000) {
+            // A pause breaks the sequence even under sustained pressure.
             reset();
-        } else if (reduced) {
-            // Only try full resolution after five seconds of stable output.
-            elapsed+=gap;
-            if (++used==30) {
-                stable=elapsed<=510'000'000 ? stable+1 : 0;
-                used=elapsed=0;
-                if (stable>=10) reset();
-            }
+        } else if (reduced && gap>=stall && !underLoad(true)) {
+            // An isolated stall is not evidence of a slow renderer. Only
+            // keep the smaller target if the preceding swaps justify it.
+            reset();
         } else {
-            // Require both halves of the last 12 intervals to miss budget.
-            // Cap the evidence from any one hitch; retain all early returns.
-            delays[cursor]=gap>26'000'000 ? 26'000'000 : std::uint32_t(gap);
+            // Keep the same bounded history at either resolution. Otherwise
+            // repeated three-refresh swaps restore the costliest target.
+            delays[cursor]=std::uint32_t(gap);
             cursor=(cursor+1)%12;
-            if (used<12) ++used;
-            if (used==12) {
-                std::uint32_t a=0,b=0;
-                unsigned slow=0;
-                for (unsigned i=0;i<6;++i) {
-                    auto left=delays[(cursor+i)%12],right=delays[(cursor+i+6)%12];
-                    a+=left;
-                    b+=right;
-                    slow+=(left>=17'200'000)+(right>=17'200'000);
-                }
-                if (slow>=8 && a>104'000'000 && b>104'000'000 && a+b>213'000'000) {
-                    reduced=true;
-                    used=0;
+            if (!reduced) {
+                reduced=underLoad(false);
+            } else if (gap>=stall) {
+                elapsed=used=stable=0;
+            } else {
+                // Only try full resolution after five seconds of stable output.
+                elapsed+=gap;
+                if (++used==30) {
+                    stable=elapsed<=510'000'000 ? stable+1 : 0;
+                    used=elapsed=0;
+                    if (stable>=10) reset();
                 }
             }
         }
@@ -63,6 +58,23 @@ struct RasterClock {
     }
 
 private:
+    static constexpr std::uint32_t stall=40'000'000, cap=26'000'000;
+    bool underLoad(bool extended) const {
+        if (!delays[cursor]) return false; // fewer than 12 positive intervals
+        std::uint32_t halves[2]{};
+        unsigned slow=0,capped=0;
+        for (unsigned i=0;i<12;++i) {
+            const auto dt=delays[(cursor+i)%12];
+            halves[i/6]+=dt>cap ? cap : dt;
+            slow+=dt>=17'200'000;
+            capped+=dt>=cap;
+            extended|=dt>=stall;
+        }
+        // Keep both six-swap budget tests. In a window containing a stall,
+        // require eight delays at the cap, not eight ordinary slow swaps.
+        return (extended ? capped : slow)>=8 && halves[0]>104'000'000 &&
+               halves[1]>104'000'000 && halves[0]+halves[1]>213'000'000;
+    }
     bool adjacent(int frame,View v) const {
         return last && frame>0 && tick==frame-1 && width==v.width && height==v.height;
     }

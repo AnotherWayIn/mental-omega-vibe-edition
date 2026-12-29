@@ -129,6 +129,12 @@ target_include_directories(yr_units_objs BEFORE PRIVATE "${CMAKE_CURRENT_SOURCE_
 add_library(yr_host_objs OBJECT ${ra2_host_sources})
 target_link_libraries(yr_host_objs PRIVATE SDL3::SDL3 ra2_port)
 target_compile_definitions(yr_host_objs PRIVATE RA2_NATIVE_GAME=1 RA2_NATIVE_YR=1)
+if(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
+  option(MO_PUBLIC_BUILD "Use the Vibe Edition public Mac profile, invitation scheme and .mof frame bank" OFF)
+  if(MO_PUBLIC_BUILD)
+    target_compile_definitions(yr_host_objs PRIVATE MO_PUBLIC_BUILD=1)
+  endif()
+endif()
 
 # How the link tools read the objects (lane Y13: COFF on Windows, read in the Mach-O spelling).
 if(WIN32)
@@ -289,12 +295,27 @@ set_property(TARGET yr-native APPEND PROPERTY LINK_DEPENDS "${RA2_NATIVE_YR_GEN}
 # Repeated definitions across units (explicit template instantiations in several units, as VC6's
 # COMDATs) get select-any semantics, as in the RA2 game (tools/weaken_duplicates.py).
 # The units' static initialisers run after the original data is in place (defer_initializers.py).
-add_custom_command(TARGET yr-native PRE_LINK
-  COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tools/weaken_duplicates.py"
-          --inputs "${RA2_NATIVE_YR_GEN}/link_inputs.txt" --report "${RA2_NATIVE_YR_GEN}/duplicates.json"
-  COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/yr/tools/defer_initializers.py"
-          --inputs "${RA2_NATIVE_YR_GEN}/link_inputs.txt"
-  VERBATIM)
+# The optional combined build reuses these objects in yr-engine and needs
+# the pre-link edits to persist on the original inputs.
+if(CMAKE_SYSTEM_NAME STREQUAL "Darwin" AND CMAKE_GENERATOR STREQUAL "Ninja" AND NOT RA2_NATIVE_COMBINED
+   AND CMAKE_BUILD_TYPE MATCHES "^(Release|MinSizeRel)$" AND NOT CMAKE_CXX_LINKER_LAUNCHER
+   AND NOT DEFINED CMAKE_NINJA_FORCE_RESPONSE_FILE AND NOT DEFINED ENV{CMAKE_NINJA_FORCE_RESPONSE_FILE})
+  # Keep the compiler's dependency records valid. The launcher stages the
+  # units for this one link, leaving the objects in CMakeFiles untouched.
+  set_property(TARGET yr-native PROPERTY CXX_LINKER_LAUNCHER
+    "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/yr/tools/mac_link.py"
+    "${RA2_NATIVE_YR_GEN}/link_inputs.txt")
+  set_property(TARGET yr-native APPEND PROPERTY LINK_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/yr/tools/mac_link.py" "${CMAKE_CURRENT_SOURCE_DIR}/tools/weaken_duplicates.py"
+    "${CMAKE_CURRENT_SOURCE_DIR}/yr/tools/defer_initializers.py")
+else()
+  add_custom_command(TARGET yr-native PRE_LINK
+    COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tools/weaken_duplicates.py"
+            --inputs "${RA2_NATIVE_YR_GEN}/link_inputs.txt" --report "${RA2_NATIVE_YR_GEN}/duplicates.json"
+    COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/yr/tools/defer_initializers.py"
+            --inputs "${RA2_NATIVE_YR_GEN}/link_inputs.txt"
+    VERBATIM)
+endif()
 endif()
 
 # The iOS app (lane Y7; README "yr-native on iOS"): YR.app, its own bundle id and home-screen name,

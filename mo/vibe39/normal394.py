@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Normal-speed 39.4 through 39.6 with the unchanged SROAD workload."""
+"""Normal-speed 39.4 through 39.7 with the unchanged SROAD workload."""
 from bisect import bisect_right
 from hashlib import sha256
 import json
@@ -11,7 +11,7 @@ import battle
 import display
 import windowed as win
 from windowed import check
-from diagnostics.artwork import check_art
+from diagnostics.artwork import WORLD_RELEASES, check_art
 from game_session import one_match
 import run_clock
 
@@ -23,7 +23,11 @@ TRIALS = {
     'dev185': 'e199d3926fc71174fd82d171a2b793389a29c83df08d9a9ecacbb3bdc9b2cff8',
 }
 CARD_TRIAL = '29f6dd4aaf3c913aa4a90a40907e7ac1c629a9e9e752e909d78a86966986ccd6'
-MODERN_TRIAL = 'b91a3eebb158fd1f91053b1238e2a21ddd7c0b66eb22b96f206b1b07769a8208'
+# Newest first. Each code-only update links the current executable to its predecessor.
+HOST_TRIALS = (
+    ('39.7', '39.6', 'patch/review397/candidate', '388c9925d82e3fe71a42b8ff2c7b8de2e6f72e1c756d580a4dc57d79562bc83c'),
+    ('39.6', '39.5', 'branding/candidate', 'b91a3eebb158fd1f91053b1238e2a21ddd7c0b66eb22b96f206b1b07769a8208'),
+)
 APPROVED_SHEET = 'f9e8edb4923a91b484e559139fca30ab18f1bd8371f9c7cdca24451616a43af0'
 ROLES = {'local.mo.arm64': 'private', 'local.mo.native.public': 'public'}
 
@@ -33,20 +37,25 @@ def authenticate(app):
     info = plistlib.loads((contents/'Info.plist').read_bytes())
     role = ROLES.get(info.get('CFBundleIdentifier'))
     version = info['CFBundleVersion']
-    check(role and version in ('39.4','39.5','39.6') and info['CFBundleExecutable']=='MentalOmega'
+    check(role and version in WORLD_RELEASES and info['CFBundleExecutable']=='MentalOmega'
           and not info.get('LSEnvironment'), 'Unexpected app identity or launch overrides')
     exe = contents/'MacOS/MentalOmega'
     digest = sha256(exe.read_bytes()).hexdigest()
     source = digest
-    if version=='39.6':
-        path = HERE/'branding/candidate/trial.json'
-        check(path.resolve(strict=True)==path, 'Missing 39.6 trial')
+    revision = version
+    for trial, previous, folder, expected in HOST_TRIALS:
+        if revision != trial:
+            continue
+        path = HERE/folder/'trial.json'
+        check(path.resolve(strict=True)==path, f'Missing {trial} trial')
         data = path.read_bytes()
-        check(sha256(data).hexdigest()==MODERN_TRIAL, 'Changed 39.6 trial receipt')
+        check(sha256(data).hexdigest()==expected, f'Changed {trial} trial receipt')
         modern = json.loads(data)
-        check(modern['revision']==version and modern['hashes'][role]==digest, 'Unexpected 39.6 renderer')
+        check(modern['revision']==trial and modern['hashes'][role]==source, f'Unexpected {trial} renderer')
         source = modern['sources'][role]
-    if version in ('39.5','39.6'):
+        revision = previous
+    check(revision in ('39.4','39.5'), 'Missing signed trial chain')
+    if revision == '39.5':
         path = HERE/'patch/trial395-dev185/trial.json'
         check(path.resolve(strict=True)==path, 'Missing 39.5 trial')
         data = path.read_bytes()
@@ -59,7 +68,7 @@ def authenticate(app):
               'Unexpected 39.5 executable or building cards')
         source = cards['sources'][role]
     for stage, trusted in TRIALS.items():
-        if version in ('39.5','39.6') and stage!='dev185':
+        if revision == '39.5' and stage!='dev185':
             continue
         path = HERE/'patch'/('trial394-'+stage)/'trial.json'
         if not path.is_file() or path.is_symlink():

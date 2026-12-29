@@ -18,7 +18,7 @@ import re
 import sys
 from types import SimpleNamespace
 import run_clock
-from diagnostics.artwork import check_art, needs_art
+from diagnostics.artwork import WORLD_RELEASES, check_art, needs_art
 from game_session import one_match
 
 HERE = Path(__file__).resolve().parent
@@ -29,7 +29,7 @@ from windowed import check
 windowed.OVERRIDES += ('MO_TRANSFER_TRACE', 'MO_SINGLE_USE_TRANSFER', 'MO_THREAD_COST', 'MO_SERIAL_PIXELS', 'MO_HUD_STATS', 'MO_FROZEN_DRAW')
 
 CAPTURES = (320, 536, 760, 930)
-BUILD = ('38', '39', '39.1', '39.2', '39.3', '39.4', '39.5', '39.6')
+BUILD = ('38', '39', '39.1', '39.2', '39.3', *WORLD_RELEASES)
 # Preserve the exact build 36 workload, including the queued post-defeat order.
 battle.END = 1160
 battle.CHECKS = (534, 604, 674, 840, 1010, 1150)

@@ -85,6 +85,10 @@ __pycache__/
 **/screen-check-*/
 **/lan-check-*/
 **/wave-*/
+/mo/save-roundtrip-*/
+/mo/graphics19/run-*/
+/mo/vibe39/diagnostics/visibility-*/
+/mo/vibe39/diagnostics/menu-resume-*/
 **/.test-match.lock
 **/settings
 **/Display.plist

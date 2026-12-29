@@ -14,10 +14,11 @@ sys.path.insert(0,str(here.parent/'tools'))
 from original_save_compare import streams
 from saves import VERSION
 
-app=here.parents[1]/'Mental Omega Native.app/Contents'
 cli=argparse.ArgumentParser(description=__doc__)
-cli.add_argument('--binary',type=Path,default=app/'MacOS/MentalOmega')
-cli.add_argument('--data',type=Path,default=app/'Resources/Game')
+cli.add_argument('--app',type=Path,default=here.parents[1]/'Mental Omega Vibe Edition.app',
+                 help='Installed app used to create the save')
+cli.add_argument('--binary',type=Path,help='Override the app executable')
+cli.add_argument('--data',type=Path,help='Override the app game folder')
 cli.add_argument('--load-app',type=Path,help='App for the load, re-save and second load when testing an upgrade')
 cli.add_argument('--mission',help='Mission picker ID, e.g. EPEACE')
 cli.add_argument('--dialog',action='store_true',help='Use skirmish Save Game and Load Game dialogs')
@@ -31,6 +32,11 @@ cli.add_argument('--level',type=int,choices=range(2,10),help='Save a capped skir
 cli.add_argument('--islands',action='store_true',help='Use a saved low preference on Casual Encounter and check its L4 shipyard limit')
 cli.add_argument('--timeout',type=int,help='Game timeout in seconds for cold runs')
 a=cli.parse_args()
+app=a.app.resolve()/'Contents'
+a.binary=(a.binary or app/'MacOS/MentalOmega').resolve()
+a.data=(a.data or app/'Resources/Game').resolve()
+if not a.binary.is_file() or not a.data.is_dir():
+    cli.error('Supply an installed Vibe Edition bundle with --app, or set --binary and --data')
 if a.islands and a.level not in (2,3,4):cli.error('--islands expects --level 2, 3 or 4')
 expected_level=4 if a.islands else a.level
 assert not (a.mission and a.dialog)

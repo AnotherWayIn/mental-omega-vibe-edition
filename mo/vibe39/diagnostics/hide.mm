@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// clang++ -std=c++17 -fobjc-arc -framework AppKit hide.mm -o hide
-// Only a sibling of this helper, launched by pair.py as its own session.
+// Built in a private temporary directory by window_helper.py. Only a sibling
+// launched by this test can be shown. Hide and Unhide require a new session.
 #import <AppKit/AppKit.h>
 #include <libproc.h>
 #include <unistd.h>
@@ -11,7 +11,9 @@
 
 int main(int argc, char **argv) {
     @autoreleasepool {
-        if (argc != 4 || (strcmp(argv[1],"hide") && strcmp(argv[1],"unhide"))) return 2;
+        if (argc != 4) return 2;
+        const bool show = !strcmp(argv[1],"show");
+        if (!show && strcmp(argv[1],"hide") && strcmp(argv[1],"unhide")) return 2;
         char *end = nullptr;
         const long requested = strtol(argv[2], &end, 10);
         if (*end || requested <= 1 || requested > INT_MAX || getppid() <= 1) return 2;
@@ -22,7 +24,8 @@ int main(int argc, char **argv) {
         if (!target.isAbsolutePath || ![target.lastPathComponent isEqualToString:@"MentalOmega"] ||
             proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, sizeof(info)) != sizeof(info) ||
             info.pbi_uid != geteuid() || info.pbi_ppid != unsigned(getppid()) ||
-            info.pbi_pgid != unsigned(pid) || proc_pidpath(pid, path, sizeof(path)) <= 0 ||
+            (info.pbi_pgid != unsigned(pid) && (!show || info.pbi_pgid != unsigned(getpgrp()))) ||
+            proc_pidpath(pid, path, sizeof(path)) <= 0 ||
             strcmp(path,argv[3])) {
             fprintf(stderr,"Refusing visibility change outside the paired test process\n");
             return 3;
@@ -30,14 +33,23 @@ int main(int argc, char **argv) {
         // Let the helper receive AppKit workspace notifications without
         // becoming a foreground app or taking focus from either player.
         const auto launch = NSProcessInfo.processInfo.systemUptime;
-        [NSApplication sharedApplication];
-        [NSApp setActivationPolicy:NSApplicationActivationPolicyProhibited];
-        [NSApp finishLaunching];
+        if (!show) {
+            [NSApplication sharedApplication];
+            [NSApp setActivationPolicy:NSApplicationActivationPolicyProhibited];
+            [NSApp finishLaunching];
+        }
         NSRunningApplication *game = [NSRunningApplication runningApplicationWithProcessIdentifier:pid];
         if (!game || game.terminated || game.processIdentifier != pid ||
             ![game.executableURL.URLByResolvingSymlinksInPath.path isEqualToString:target]) {
             fprintf(stderr,"AppKit did not identify the requested test executable\n");
             return 4;
+        }
+        if (show) {
+            // The windowed benchmarks request activation once at the menu.
+            const bool accepted = game.active || [game activateWithOptions:0];
+            printf("Test application activation %s\n",accepted ? "accepted" : "unavailable");
+            // A declined request still counts as the single activation attempt.
+            return 0;
         }
         const bool hide = !strcmp(argv[1],"hide");
         fprintf(stderr,"Visibility preflight %s active %d hidden %d activation policy %ld\n",

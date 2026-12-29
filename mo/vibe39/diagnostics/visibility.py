@@ -5,6 +5,10 @@ from pathlib import Path
 import subprocess
 import tempfile
 import time
+if __package__:
+    from .window_helper import window_helper
+else:
+    from window_helper import window_helper
 
 HERE = Path(__file__).resolve().parent
 
@@ -24,7 +28,8 @@ def exercise(app):
     cmd=[exe,'--data-dir',exe.parents[1]/'Resources/Game','--write-dir='+str(w),
          '--input-script='+str(script),'--game-args=-noaudio -CD.','--run-to=never','--run-seconds=110']
     log=root/'run.log'
-    with log.open('w') as out,subprocess.Popen(cmd,cwd=root,env=env,stdout=out,stderr=out,start_new_session=True) as game:
+    with window_helper() as helper, log.open('w') as out, subprocess.Popen(
+            cmd,cwd=root,env=env,stdout=out,stderr=out,start_new_session=True) as game:
         try:
             limit=time.monotonic()+95
             while game.poll() is None:
@@ -33,10 +38,10 @@ def exercise(app):
                 time.sleep(.12)
             if game.poll() is not None:raise RuntimeError('Game closed before opening the menu')
             pid=str(game.pid)
-            subprocess.run([HERE.parents[1]/'vibe34/show-test',pid,exe],check=True,timeout=5)
+            subprocess.run([helper,'show',pid,exe],check=True,timeout=5)
             for action in ['hide','unhide']:
                 time.sleep(.55)
-                subprocess.run([HERE/'hide',action,pid,exe],check=True,timeout=5)
+                subprocess.run([helper,action,pid,exe],check=True,timeout=5)
             print('PASS AppKit confirmed hide and restore on the isolated menu',flush=True)
         finally:
             if game.poll() is None:
