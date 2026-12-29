@@ -1,0 +1,567 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>LAN match report · Vibe Edition</title>
+<style>
+*{box-sizing:border-box}
+:root{font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#faf8ff;background:#0c0b13;--sub:#c0bbd4;--iris:#bea5ff;--gold:#ffb675;--edge:#383449;--mint:#92ded0}
+body,h1,h2,p,dl,dd{margin:0}
+body{min-height:100vh;background:radial-gradient(ellipse 74% 26rem at 78% 0,#261c3f,transparent),linear-gradient(#100e1b,#0c0b13 68%)}
+main{width:min(1232px,92%);margin:auto;padding:25px 0 50px;font-variant-numeric:tabular-nums}
+header,.brand,.actions,.line,.chooser,.control,.tabs,.meta{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,.line,.chooser,.meta{justify-content:space-between}
+header{border-bottom:1px solid var(--edge);padding-bottom:19px}
+.brand,small,.eyebrow{font-size:12px;font-weight:700;letter-spacing:.11em;text-transform:uppercase}
+.brand,.eyebrow{color:var(--iris)}
+.mark{width:13px;height:13px;border:2px solid var(--gold);display:inline-block;transform:rotate(45deg);margin:0 3px}
+p,dt,small,summary,li,.sub{color:var(--sub)}
+small{letter-spacing:.065em}
+h1{font-size:clamp(37px,4.8vw,65px);letter-spacing:-.045em;line-height:1.05;margin-bottom:10px}
+h2{font-size:23px;line-height:1.25;letter-spacing:-.025em}
+button,select{font:inherit;border:1px solid #524a68;border-radius:9px;background:#211e31;color:inherit;font-size:14px;font-weight:600;padding:9px 15px;cursor:pointer}
+button:hover,select:hover{background:#302a43;border-color:#817096}
+button:disabled{visibility:hidden}
+[hidden]{display:none!important}
+button:focus-visible,summary:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #ffc490;outline-offset:3px}
+#open{background:#d4c2ff;color:#19132c;border-color:#d4c2ff}
+#open:hover{background:#e7dcff}
+.chooser{padding:36px 0 28px}
+.chooser p{max-width:645px}
+label{color:var(--sub);font-size:14px}select{margin-left:8px;max-width:100%}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;border:1px solid var(--edge);background:var(--edge);border-radius:15px;overflow:hidden}
+.stats>div{background:#181624;padding:21px 24px}
+.stats dt{font-size:14px;font-weight:600}
+.stats dd{font-size:clamp(28px,3.2vw,45px);line-height:1.1;letter-spacing:-.03em;font-weight:650;margin:9px 0 6px}
+.stats dd span{font-size:.46em;color:var(--sub);font-weight:500;letter-spacing:0}
+.stats p,.meta,.hint{font-size:14px}
+.stats .good,.good{color:var(--mint)}
+.stats .warn,.warn,#error{color:var(--gold)}
+#error{border:1px solid #815737;background:#211918;border-radius:9px;padding:12px 18px;margin-bottom:18px}
+.panel{margin:24px 0 17px;padding:25px;background:#141320;border:1px solid var(--edge);border-radius:15px}
+.tabs{background:#0d0c14;border:1px solid var(--edge);padding:4px;border-radius:10px;gap:2px}
+.tabs button{background:none;outline-offset:1px;padding:7px 14px;border-color:transparent;color:var(--sub);font-weight:500}
+.tabs button[aria-pressed=true]{background:#362b50;color:#eee7ff;border-color:#5b497d}
+.tabs button:hover{color:white}
+.analysis{display:grid;grid-template-columns:minmax(0,1fr) 246px;gap:28px;margin-top:22px;align-items:center}
+.plot{min-width:0}
+svg{display:block;width:100%;height:260px;overflow:visible;cursor:crosshair;touch-action:pan-y}
+svg text{font-family:inherit;font-size:12px;fill:#b9b4cb}
+.legend{display:flex;gap:16px;flex-wrap:wrap;color:var(--sub);font-size:13px}
+.legend span{display:flex;align-items:center;gap:7px}
+.legend i{width:16px;border-top:2px solid var(--iris)}
+.legend i.dotted{border-top:2px dashed var(--gold)}
+.legend i.limit{border-top:2px dotted var(--mint)}
+.legend i.other{border-color:#6ed7ff}
+.analysis.paired{grid-template-columns:minmax(0,1fr) 344px}
+.paired aside{padding:20px 17px}
+#pairing{display:flex;align-items:center;gap:16px;justify-content:space-between;margin-top:20px;border-top:1px solid var(--edge);padding-top:15px}
+#pairing p{font-size:14px}
+#pairing button{flex:none}
+#pairedStats{border-collapse:collapse;width:100%;font-size:14px}
+#pairedStats th,#pairedStats td{padding:6px 0;text-align:right}
+#pairedStats td{font-weight:600}
+#pairedStats th{font-weight:500;color:var(--sub)}
+#pairedStats tr>*:first-child{text-align:left}
+#pairedStats thead th{color:#ded0ff;border-bottom:1px solid #4a445c}
+#pairedStats tr>*:last-child{color:#8ddfff}
+#pairedStats tr.chosen th{font-weight:700;color:white}
+#pairedStats tr.chosen td{background:#39314c}
+#peerMissing{font-size:14px;margin-top:12px}
+.control{flex-wrap:nowrap;margin-top:10px}
+.control button{line-height:1;width:36px;height:34px;padding:0;font-size:17px;flex:none}
+input[type=range]{accent-color:var(--iris);flex:1;min-width:0;cursor:pointer;margin:0}
+aside{padding:22px 20px;background:linear-gradient(135deg,#252038,#191725);border-radius:12px;border:1px solid #423856}
+aside h2{font-size:25px;letter-spacing:-.03em;margin:5px 0 14px}
+aside dl{display:grid;grid-template-columns:auto auto;font-size:14px;gap:9px 6px}
+aside dd{font-weight:600;text-align:right}
+#peak{margin-top:19px;width:100%;font-size:13px;background:transparent}
+#peak:hover{background:#342a48}
+.hint{margin-top:20px;border-top:1px solid var(--edge);padding-top:16px}
+.meta{padding:0 3px;margin-bottom:26px;color:var(--sub);gap:10px}
+.meta span{display:inline-flex;align-items:center;gap:9px}
+.meta span:before{content:"";display:block;width:7px;height:7px;border-radius:50%;background:currentColor}
+.info{display:grid;grid-template-columns:1fr 1fr;gap:32px;border-top:1px solid var(--edge);padding:23px 0 0}
+.info h2{font-size:19px;margin-bottom:8px}
+.info p,.info li,details{font-size:15px}
+.info p+p{margin-top:11px}
+summary{cursor:pointer;color:#ece5ff;font-size:17px;font-weight:650}
+details ol{padding-left:1.3em;margin:12px 0}
+li+li{margin-top:6px}
+code{overflow-wrap:anywhere;color:#ddd1ff;font-size:.92em}
+kbd{color:#fff;font-family:inherit;font-weight:500}
+footer{border-top:1px solid var(--edge);color:var(--sub);font-size:13px;margin-top:23px;padding-top:18px}
+@media(max-width:920px){
+ .analysis{grid-template-columns:minmax(0,1fr) 224px;gap:16px}
+ .stats>div{padding:17px 14px}.stats p{font-size:13px}
+ .panel{padding:18px}.tabs button{padding:7px 10px}
+ .analysis.paired{grid-template-columns:minmax(0,1fr) 308px;gap:12px}
+ #pairedStats{font-size:13px}
+}
+@media(max-width:760px){
+ .stats{grid-template-columns:1fr 1fr}.stats dd{font-size:34px}
+ .analysis,.analysis.paired,.info{grid-template-columns:1fr}.analysis{gap:20px}
+ #pairing{align-items:flex-start;flex-direction:column;gap:10px}
+ .info{gap:23px}aside{padding:16px}.chooser{padding:27px 0 21px}
+ .meta{gap:6px}svg{height:222px}.line{gap:17px}
+}
+@media(max-width:500px){
+ main{padding:18px 0 32px}.actions{gap:8px}
+ .actions button{padding:9px 12px}.brand{font-size:11px}
+ .panel{padding:14px}.tabs{width:100%;flex-wrap:nowrap}
+ #pairedStats{font-size:12px}.paired aside{padding:13px 10px}
+ .tabs button{font-size:13px;flex:1;padding:7px 3px}
+ .legend{gap:9px 13px}.legend span{font-size:12px}
+ .stats>div{padding:15px 12px}.stats dt{font-size:13px}.stats dd{font-size:clamp(24px,7.2vw,34px)}
+ .stats p{font-size:12px}.hint,.meta{font-size:13px}
+}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<main>
+<header>
+ <div class="brand"><span class="mark"></span>Mental Omega &nbsp; / &nbsp; Vibe Edition</div>
+ <div class="actions">
+  <input type="file" id="file" accept=".log,.txt,text/plain" hidden>
+  <input type="file" id="peerFile" accept=".csv,text/csv" hidden>
+  <button id="open">Open game log</button><button id="save" hidden>Export timings</button>
+  <button id="compare" hidden>Compare CSV</button>
+ </div>
+</header>
+<div class="chooser">
+ <div><h1>LAN match report</h1><p id="summary">Open a local game log to review the speed of unit movement and production.</p></div>
+ <label id="pick" hidden>Match<select id="games"></select></label>
+</div>
+<p id="error" role="alert" hidden></p>
+<section id="results" hidden aria-label="Match data">
+ <dl class="stats">
+  <div><dt>Average speed</dt><dd id="mean"></dd><p id="rate"></p></div>
+  <div><dt>Slowest interval</dt><dd id="low"></dd><p id="lowAt"></p></div>
+  <div><dt>Below 90%</dt><dd id="count"></dd><p>Intervals below pace</p></div>
+  <div><dt>Longest queue</dt><dd id="max"></dd><p>Time in the order queue</p></div>
+ </dl>
+ <div class="panel">
+  <div class="line">
+   <h2 id="heading">Simulation speed</h2>
+   <div role="group" aria-label="Chart metric" class="tabs">
+    <button data-metric="speed" aria-pressed="true">Speed</button>
+    <button data-metric="queue" aria-pressed="false">Queue</button>
+    <button data-metric="work" aria-pressed="false">Local work</button>
+   </div>
+  </div>
+  <div class="analysis" id="timeline">
+   <div class="plot">
+    <div class="legend">
+     <span><i></i><span id="trace"></span></span>
+     <span id="peerLegend" hidden><i class="other"></i>Other Mac</span>
+     <span><i class="limit"></i><span id="limit"></span></span>
+     <span id="threshold"><i class="dotted"></i>90% of target</span>
+    </div>
+    <svg id="chart" role="img" aria-label="Match timeline"></svg>
+    <div class="control">
+     <button id="prev" aria-label="Previous interval">←</button>
+     <input type="range" min="1" id="cursor" step="1" aria-label="Select interval">
+     <button id="next" aria-label="Next interval">→</button>
+    </div>
+   </div>
+   <aside aria-label="Selected interval">
+    <div class="eyebrow" id="index"></div><h2 id="tick"></h2>
+    <dl id="singleStats">
+     <dt>Actual speed</dt><dd id="speed"></dd>
+     <dt>Target</dt><dd id="target"></dd>
+     <dt>Peak queue</dt><dd id="queue"></dd>
+     <dt>Peak work</dt><dd id="work"></dd>
+     <dt>Late ticks</dt><dd id="late"></dd>
+    </dl>
+    <table id="pairedStats" aria-label="Two Macs at overlapping ticks" hidden>
+     <thead><tr><th scope="col">Interval</th><th scope="col">This Mac</th><th scope="col">Other Mac</th></tr></thead>
+     <tbody></tbody>
+    </table>
+    <p id="peerMissing" hidden>No matching interval from the other Mac at this tick.</p>
+    <button id="peak">Find slowest interval</button>
+   </aside>
+  </div>
+  <div id="pairing" hidden><p id="pairedSummary" role="status"></p><button id="gap">Find largest speed gap</button></div>
+  <p id="note" class="hint"></p>
+ </div>
+ <div class="meta"><span id="sync"></span><span id="duration"></span></div>
+</section>
+<div class="info">
+ <section>
+  <h2>Reading the match</h2>
+  <p>Ticks advance movement, combat and construction. The display can draw 60 frames per second while a match runs at 20 ticks per second.</p>
+  <p>Each interval covers at least ten seconds. Average speed is the mean of the interval rates. The 90% line uses the target at the end of each interval. Short stalls can fall between samples.</p>
+ </section>
+ <section>
+  <details id="how" open>
+   <summary>Where to find a game log</summary>
+   <ol>
+    <li>In Finder press <kbd>⇧⌘G</kbd> and enter <code>~/Library/Logs/Mental Omega Native/</code> or <code>~/Library/Logs/Mental Omega Native Public/</code>.</li>
+    <li>Choose <b>Open game log</b> and select <code>ra2-native.log</code>. For the previous launch use <code>ra2-native.previous.log</code>.</li>
+    <li>Use the slider or arrow keys to inspect the timeline. To compare two Macs, open the same match on the other Mac and choose <b>Export timings</b>. Use <b>Compare CSV</b> here to open those numbers.</li>
+    <li>Use complete exports of the same match. The CSV omits player and match identifiers. The viewer pairs intervals when at least half of each overlaps in simulation ticks. Missing rows or changes in game speed can distort alignment.</li>
+   </ol>
+  </details>
+ </section>
+</div>
+<footer>Local only. This page makes no network requests. Export timings saves just this Mac’s counters for the selected match. Keep the original log private because it can contain chat and connection details.</footer>
+</main>
+<script type="text/plain" id="snapshot"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const number = n => n.toLocaleString('en-US');
+const clock = /^mo-lan: frame (\d{1,10}) speed \d{1,2} target (\d{1,2}) ticks\/s$/;
+const report = /^mo-lan: frame (\d{1,10}) target (\d{1,2}) actual (\d{1,8}\.\d{2}) ticks\/s, max work (\d{1,10}\.\d{2}) ms, max queue (\d{1,10}\.\d{2}) ms, late (\d{1,10}), extra draws (\d{1,10})$/;
+const mismatch = /^mo-sync: state mismatch reported at (\d{1,10}),/;
+let games=[], samples=[], metric='speed', current=0, origin='', coords=null, peer=null, loading=0;
+const csvHeader='ending_tick,target_ticks_per_second,actual_ticks_per_second,peak_work_ms,peak_queue_ms,late_ticks,extra_draws';
+const slow=v=>v.speed<v.target*.9-.00001;
+
+function decode(text) {
+ const matches=[];
+ let match;
+ for(const line of text.split(/\r?\n/)) {
+  if(line.length>215 || !line.startsWith('mo-')) continue;
+  const start=clock.exec(line);
+  if(start) {
+   if(+start[1]===0) {
+    match={rows:[],mismatch:false};
+    matches.push(match);
+   }
+   continue;
+  }
+  if(!match) continue;
+  if(mismatch.test(line)) {match.mismatch=true;continue;}
+  const row=report.exec(line);
+  if(!row) continue;
+  const [tick,target,speed,work,queue,late,draws]=row.slice(1).map(Number);
+  const last=match.rows[match.rows.length-1];
+  if(target<1 || target>60 || !tick || (last && tick<=last.tick)) continue;
+  match.rows.push({tick,target,speed,work,queue,late,draws});
+ }
+ return matches.filter(g=>g.rows.length);
+}
+
+function extreme(key) {
+ let i=0;
+ for(let j=1;j<samples.length;j++)
+  if(key==='speed' ? samples[j][key]<samples[i][key] : samples[j][key]>samples[i][key]) i=j;
+ return i;
+}
+function metricText(id, value, suffix) {
+ const unit=document.createElement('span');
+ unit.textContent=' '+suffix;
+ $(id).replaceChildren(document.createTextNode(value),unit);
+}
+function choose(n) {
+ ++loading;
+ peer=null;
+ $('error').hidden=true;
+ const game=games[n], s=game.rows;
+ samples=s;
+ const minimum=s[extreme('speed')];
+ const mean=s.reduce((a,b)=>a+b.speed,0)/s.length;
+ const below=s.filter(slow).length;
+ const targets=new Set(s.map(k=>k.target));
+ const count=s.length;
+ $('summary').textContent=origin+' · '+number(count)+(count===1?' timing interval':' timing intervals')+' · Through tick '+number(s[count-1].tick);
+ metricText('mean',mean.toFixed(2),'ticks/s');
+ $('rate').textContent=targets.size===1?'Target '+s[0].target+' ticks/s':'Target varied during play';
+ metricText('low',minimum.speed.toFixed(2),'ticks/s');
+ $('lowAt').textContent='Ending at tick '+number(minimum.tick);
+ metricText('count',number(below),'/ '+number(count));
+ $('count').className=below?'warn':'good';
+ metricText('max',number(Math.round(s[extreme('queue')].queue)),'ms');
+ $('sync').textContent=game.mismatch?'State mismatch recorded in this log':'No mismatch notice in this match log';
+ $('sync').className=game.mismatch?'warn':'good';
+ $('duration').textContent='Each point covers at least 10 seconds';
+ $('cursor').max=count;
+ $('cursor').disabled=count===1;
+ $('results').hidden=false;
+ $('save').hidden=false;
+ $('compare').hidden=false;
+ updatePairing();
+ current=extreme('speed');
+ changeMetric('speed');
+}
+function loadText(text, source) {
+ const parsed=decode(text);
+ if(!parsed.length) {
+  $('error').textContent='No complete LAN timing intervals in this file. Check the previous game log.'+(samples.length?' The current report is unchanged.':'');
+  $('error').hidden=false;
+  return false;
+ }
+ $('error').hidden=true;
+ games=parsed;
+ origin=source;
+ $('games').replaceChildren();
+ for(let i=games.length-1;i>=0;i--) {
+  const o=new Option('Game '+(i+1)+(i===games.length-1?' · Latest':''),String(i));
+  $('games').add(o);
+ }
+ $('pick').hidden=games.length<=1;
+ $('games').value=String(games.length-1);
+ choose(games.length-1);
+ return true;
+}
+const notes={
+ speed:'This Mac recorded the simulation speed. Compare queue time and local work at the same interval. To see whether another Mac slowed down too, compare its log near the same tick.',
+ queue:'Peak queue time includes processing orders, waiting for other players and any redraws while waiting. It can exceed a whole tick. This counter cannot measure network ping or identify a particular peer.',
+ work:'Peak work measures elapsed time before the order queue, including input, game work and any time macOS paused the thread. Work and queue peaks can come from different ticks.'
+};
+function csvRows(text) {
+ const lines=text.replace(/^\uFEFF/,'').trimEnd().split(/\r?\n/);
+ if(lines.shift()!==csvHeader || !lines.length)return [];
+ const rows=[];
+ let last=0;
+ for(const line of lines) {
+  if(!/^\d{1,10},\d{1,2},\d{1,8}\.\d{2},\d{1,10}\.\d{2},\d{1,10}\.\d{2},\d{1,10},\d{1,10}$/.test(line))return [];
+  const [tick,target,speed,work,queue,late,draws]=line.split(',').map(Number);
+  if(tick<=last || target<1 || target>60)return [];
+  rows.push({tick,target,speed,work,queue,late,draws});
+  last=tick;
+ }
+ return rows;
+}
+function pairRows(a,b) {
+ // Intervals use the half-open tick range from the previous marker to
+ // this one. Never reuse a record or interpolate over a missing sample.
+ const result=Array(a.length).fill(null);
+ let j=0;
+ for(let i=0;i<a.length;i++){
+  const start=i?a[i-1].tick:0,end=a[i].tick;
+  while(j<b.length && b[j].tick<=start)++j;
+  let best=-1,score=0;
+  for(let k=j;k<b.length;k++){
+   const otherStart=k?b[k-1].tick:0,otherEnd=b[k].tick;
+   if(otherStart>=end)break;
+   const shared=Math.min(end,otherEnd)-Math.max(start,otherStart);
+   const fraction=shared/Math.max(end-start,otherEnd-otherStart);
+   if(fraction>=.5 && fraction>score){score=fraction;best=k;}
+  }
+  if(best!==-1){result[i]=b[best];j=best+1;}
+ }
+ return result;
+}
+function updatePairing() {
+ $('timeline').classList.toggle('paired',!!peer);
+ $('compare').textContent=peer?'Remove comparison':'Compare CSV';
+ $('singleStats').hidden=!!peer;
+ for(const k of ['peerLegend','pairedStats','pairing'])$(k).hidden=!peer;
+ $('peerMissing').hidden=true;
+ if(peer) {
+  const n=peer.filter(Boolean).length;
+  const both=peer.filter((other,i)=>other && slow(other) && slow(samples[i])).length;
+  $('pairedSummary').textContent=number(n)+' of '+number(samples.length)+' intervals paired. In '+number(both)+', both rates fell below 90% of target. This does not establish simultaneous stalls or their cause. The summary and reference lines use this Mac’s data.';
+ }
+}
+function compareText(text) {
+ const rows=csvRows(text);
+ const aligned=rows.length?pairRows(samples,rows):[];
+ if(!aligned.some(Boolean)) {
+  $('error').textContent=rows.length?'No intervals overlap enough to compare. Check that the files describe the same game.':'Choose a CSV created by Export timings. No match data was changed.';
+  $('error').hidden=false;
+  return false;
+ }
+ $('error').hidden=true;
+ peer=aligned;
+ updatePairing();
+ changeMetric(metric);
+ return true;
+}
+function comparisonTable(v, other) {
+ const body=$('pairedStats').tBodies[0];
+ body.replaceChildren();
+ for(const [key,title,format] of [
+  ['tick','End tick',number],['speed','Ticks/s',n=>n.toFixed(2)],['target','Target',number],
+  ['queue','Queue ms',n=>n.toFixed(2)],['work','Work ms',n=>n.toFixed(2)],['late','Late ticks',number]
+ ]) {
+  const row=body.insertRow();
+  const label=document.createElement('th');
+  label.scope='row';label.textContent=title;row.append(label);
+  if(key===metric)row.className='chosen';
+  row.insertCell().textContent=format(v[key]);
+  row.insertCell().textContent=other?format(other[key]):'—';
+ }
+ $('peerMissing').hidden=!!other;
+}
+function changeMetric(key) {
+ metric=key;
+ document.querySelectorAll('[data-metric]').forEach(b=>b.setAttribute('aria-pressed',String(key===b.dataset.metric)));
+ $('heading').textContent={speed:'Simulation speed',queue:'Order queue',work:'Local work'}[key];
+ $('trace').textContent=(peer?'This Mac · ':'')+(key==='speed'?'Actual ticks/s':'Peak milliseconds');
+ $('threshold').hidden=key!=='speed';
+ $('limit').textContent=key==='speed'?'Target':'Time for one tick';
+ $('peak').textContent={speed:'Find slowest interval',queue:'Find longest queue',work:'Find highest workload'}[key];
+ $('note').textContent=notes[key];
+ draw();
+ select(current);
+}
+const ns='http://www.w3.org/2000/svg';
+function add(tag,attrs,text) {
+ const e=document.createElementNS(ns,tag);
+ for(const k in attrs)e.setAttribute(k,String(attrs[k]));
+ if(text!==undefined)e.textContent=text;
+ $('chart').append(e);
+ return e;
+}
+function draw(){
+ if(!samples.length)return;
+ const graph=$('chart');
+ const w=graph.clientWidth,h=graph.clientHeight;
+ if(!w || !h)return;
+ const s=samples, end=s.length-1, speed=metric==='speed';
+ const target=row=>speed?row.target:1000/row.target;
+ let lo=Infinity,hi=0;
+ for(const row of s) {
+  lo=Math.min(lo,row[metric],target(row)*.9);
+  hi=Math.max(hi,row[metric],target(row));
+ }
+ if(peer)for(const row of peer)if(row) {
+  lo=Math.min(lo,row[metric]);hi=Math.max(hi,row[metric]);
+ }
+ const spread=Math.max(hi-lo,1);
+ lo=speed?Math.max(0,Math.floor((lo-spread*.08)*2)/2):0;
+ hi=speed?Math.ceil((hi+spread*.12)*2)/2:Math.ceil(hi*1.1/10)*10;
+ const left=hi>=1000?63:42,right=w-15,top=19,bottom=h-30;
+ const x=i=>end?left+i*(right-left)/end:(left+right)/2;
+ const y=n=>top+(hi-n)*(bottom-top)/(hi-lo);
+ coords={left,right,x,y};
+ graph.setAttribute('viewBox','0 0 '+w+' '+h);
+ graph.setAttribute('aria-label',$('heading').textContent+' across '+s.length+' intervals. Select one with the slider.');
+ graph.replaceChildren();
+ for(let k=0;k<=4;k++) {
+  const n=lo+(hi-lo)*k/4;
+  add('line',{x1:left,y1:y(n),x2:right,y2:y(n),stroke:'#343146'});
+  add('text',{x:left-8,y:y(n)+4,'text-anchor':'end'},n.toFixed(speed?1:0));
+ }
+ const labels=Math.min(end, w>600?6:w>340?4:2);
+ for(let i=0;i<=labels;i++) {
+  const pos=labels?Math.round(end*i/labels):0;
+  add('text',{x:x(pos),y:h-7,'text-anchor':!end?'middle':i===0?'start':i===labels?'end':'middle'},number(pos+1));
+ }
+ const trace=f=>s.map((row,i)=>(i?'L':'M')+x(i).toFixed(2)+' '+y(f(row)).toFixed(2)).join(' ');
+ const path=trace(row=>row[metric]);
+ if(end) add('path',{d:path+' L'+right+' '+bottom+' L'+left+' '+bottom+'Z',fill:'#b79bff','fill-opacity':'.075'});
+ for(const k of speed?[1,.9]:[1]) {
+  add('path',{d:end?trace(row=>k*target(row)):'M'+left+' '+y(k*target(s[0]))+'H'+right,
+              stroke:k===1?'#92ded0':'#ffb675',fill:'none','stroke-width':1.3,'stroke-dasharray':k===1?'2 4':'6 5'});
+ }
+ add('path',{d:path,stroke:'#c5adff','stroke-width':1.8,'stroke-linejoin':'round',fill:'none'});
+ if(peer) {
+  let line='';
+  for(let i=0;i<=end;i++)if(peer[i]){
+   const a=x(i),b=y(peer[i][metric]);
+   line+=(i && peer[i-1]?'L':'M')+a.toFixed(2)+' '+b.toFixed(2)+' ';
+   if(!peer[i-1] && !peer[i+1])add('circle',{cx:a,cy:b,r:3,fill:'#6ed7ff'});
+  }
+  add('path',{d:line,stroke:'#6ed7ff','stroke-width':1.7,fill:'none','stroke-linejoin':'round','stroke-dasharray':'4 2'});
+  add('circle',{id:'peerDot',r:7,fill:'none',stroke:'#6ed7ff','stroke-width':2});
+ }
+ if(speed)for(let i=0;i<=end;i++)if(slow(s[i]))
+  add('circle',{cx:x(i),cy:y(s[i].speed),r:3,fill:'#ffb675'});
+ add('line',{id:'hair',y1:top,y2:bottom,stroke:'#eee7ff','stroke-width':1,'stroke-opacity':.65});
+ add('circle',{id:'dot',r:5,fill:'#fff',stroke:'#784fb4','stroke-width':2});
+ select(current);
+}
+function select(i) {
+ if(!samples.length)return;
+ current=Math.max(0,Math.min(samples.length-1,i));
+ const v=samples[current];
+ $('index').textContent='Interval '+number(current+1)+' of '+number(samples.length);
+ $('tick').textContent='Tick '+number(v.tick);
+ $('cursor').value=current+1;
+ $('speed').textContent=v.speed.toFixed(2)+' ticks/s';
+ $('speed').className=slow(v)?'warn':'';
+ $('target').textContent=v.target+' ticks/s';
+ $('queue').textContent=v.queue.toFixed(2)+' ms';
+ $('work').textContent=v.work.toFixed(2)+' ms';
+ $('late').textContent=number(v.late);
+ const other=peer && peer[current];
+ if(peer)comparisonTable(v,other);
+ $('cursor').setAttribute('aria-valuetext','Interval '+(current+1)+', '+$('tick').textContent+', '+$('speed').textContent+', queue '+$('queue').textContent+', work '+$('work').textContent+
+    (other?', other Mac '+other.speed.toFixed(2)+' ticks/s':peer?', no comparison here':''));
+ if(!coords)return;
+ const x=coords.x(current);
+ $('hair').setAttribute('x1',x);$('hair').setAttribute('x2',x);
+ $('dot').setAttribute('cx',x);$('dot').setAttribute('cy',coords.y(v[metric]));
+ if($('peerDot')){
+  $('peerDot').setAttribute('visibility',other?'visible':'hidden');
+  if(other) {
+   $('peerDot').setAttribute('cx',x);$('peerDot').setAttribute('cy',coords.y(other[metric]));
+  }
+ }
+}
+function point(ev) {
+ if(!coords)return;
+ const x=ev.clientX-$('chart').getBoundingClientRect().left;
+ select(Math.round((x-coords.left)/(coords.right-coords.left)*(samples.length-1)));
+}
+function timingCSV() {
+ const rows=[csvHeader];
+ for(const s of samples)rows.push([s.tick,s.target,s.speed.toFixed(2),s.work.toFixed(2),s.queue.toFixed(2),s.late,s.draws].join(','));
+ return rows.join('\r\n')+'\r\n';
+}
+$('save').onclick=()=>{
+ const url=URL.createObjectURL(new Blob([timingCSV()],{type:'text/csv'}));
+ const link=document.createElement('a');link.download='Vibe-LAN-timings.csv';link.href=url;
+ document.body.append(link);link.click();link.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),30000);
+};
+$('chart').onpointerdown=point;
+$('chart').onpointermove=point;
+$('cursor').oninput=e=>select(+e.target.value-1);
+$('prev').onclick=()=>select(current-1);
+$('next').onclick=()=>select(current+1);
+$('peak').onclick=()=>select(extreme(metric));
+$('gap').onclick=()=>{
+ if(!peer)return;
+ let best=-1,at=0;
+ peer.forEach((v,i)=>{
+  if(!v)return;
+  const delta=Math.abs(samples[i].speed-v.speed);
+  if(delta>best){best=delta;at=i;}
+ });
+ changeMetric('speed');
+ select(at);
+};
+$('games').onchange=e=>choose(+e.target.value);
+for(const b of document.querySelectorAll('[data-metric]')) b.onclick=()=>changeMetric(b.dataset.metric);
+$('open').onclick=()=>$('file').click();
+$('compare').onclick=()=>{
+ if(!peer){$('peerFile').click();return;}
+ ++loading;
+ peer=null;
+ $('error').hidden=true;
+ updatePairing();
+ changeMetric(metric);
+};
+async function importFile(e,compare){
+ const file=e.target.files[0];
+ if(!file)return;
+ const request=++loading;
+ e.target.value='';
+ try {
+  const text=await file.text();
+  if(request===loading) {
+   if(compare)compareText(text);
+   else loadText(text,'Local game log');
+  }
+ } catch {
+  if(request!==loading)return;
+  $('error').textContent='The selected file could not be read. Choose a local '+(compare?'timing CSV.':'game log.');
+  $('error').hidden=false;
+ }
+}
+$('file').onchange=e=>importFile(e,false);
+$('peerFile').onchange=e=>importFile(e,true);
+new ResizeObserver(draw).observe($('chart'));
+if($('snapshot').textContent.trim()) loadText($('snapshot').textContent,'Saved match');
+</script>
+</body>
+</html>
