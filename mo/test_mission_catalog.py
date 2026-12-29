@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Smoke-test all 97 entries from a snapshot of the signed native app.
 
-Run from NativeRetail with ../.native-tools/bin/python -u mo/test_mission_catalog.py
->mo/mission-catalog.log 2>&1. Set MO_FRAMES to at least 120 to select a longer run. Each
+Use MO_TEST_APP to choose an installed bundle. Set MO_FRAMES to at least 120 to
+select a longer run. The default uses one worker. Each
 mission gets a separate process, home, write directory and log. Set MO_ONLY
 to a comma-separated list of battle IDs to exercise a subset. This checks
 initial load and progression only. It cannot establish campaign completion.
@@ -16,9 +16,14 @@ import re
 import subprocess
 import tempfile
 import time
+from solo_app import selected_app
 
 here=Path(__file__).resolve().parent
-bundle=Path(os.environ.get('MO_TEST_APP',here.parents[1]/'Mental Omega Native.app')).resolve()
+if not __debug__:
+    raise SystemExit('Run with assertions enabled')
+bundle=selected_app()
+if not (bundle/'Contents/MacOS/MentalOmega').is_file() or not (bundle/'Contents/Resources/Game/Missions.tsv').is_file():
+    raise SystemExit('Choose the installed Vibe Edition bundle with MO_TEST_APP')
 root=Path(tempfile.mkdtemp(dir=here,prefix='catalog-'))
 started=time.monotonic()
 frames=int(os.environ.get('MO_FRAMES','120'))
@@ -30,14 +35,16 @@ limit=115+frames//5
 checkpoints=sorted({30,120,frames})
 print(root,flush=True)
 # Pin the exact executable, SDL and data even if the app is repackaged mid-run.
-snapshot=root/bundle.name
+scratch=tempfile.TemporaryDirectory(dir=root)
+snapshot=Path(scratch.name)/bundle.name
 subprocess.run(['cp','-cR',bundle,snapshot],check=True)
 subprocess.run(['codesign','--verify','--deep','--strict',snapshot],check=True)
 app=snapshot/'Contents'
 game=app/'Resources/Game'
 exe=app/'MacOS/MentalOmega'
-version=plistlib.loads((app/'Info.plist').read_bytes())['CFBundleShortVersionString']
-print('Version',version,'SHA-256',hashlib.sha256(exe.read_bytes()).hexdigest(),flush=True)
+info=plistlib.loads((app/'Info.plist').read_bytes())
+print('Version',info['CFBundleShortVersionString'],'build',info['CFBundleVersion'],
+      'SHA-256',hashlib.sha256(exe.read_bytes()).hexdigest(),flush=True)
 expected={}
 section=''
 for line in (game/'battlemd.ini').read_text('latin1').splitlines():
@@ -54,7 +61,7 @@ if os.environ.get('MO_ONLY'):
     entries=[row for row in entries if row[0].lower() in subset]
     if len(entries)!=len(subset):
         raise ValueError('Unknown entries: '+str(subset-{k.lower() for k,_ in entries}))
-workers=max(1,min(int(os.environ.get('MO_WORKERS','6')),os.cpu_count() or 4))
+workers=max(1,min(int(os.environ.get('MO_WORKERS','1')),os.cpu_count() or 4))
 print(f'{difficulty} difficulty, {frames} simulation frames, headless with audio and movies skipped,',workers,'workers',flush=True)
 batch=os.environ.get('MO_TEST_RENDER_BATCH')=='1'
 if batch:print('Headless video sampled every 12 frames, simulation runs every frame',flush=True)
@@ -107,6 +114,7 @@ with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
         except Exception as e:reason=repr(e)
         if reason:failed.append(key)
         print('FAIL' if reason else 'PASS',str(i).rjust(2),key,expected.get(key.lower()),title,reason,flush=True)
+scratch.cleanup()
 print('Summary',len(entries)-len(failed),'passed,',len(failed),'failed of',len(entries),'elapsed',round(time.monotonic()-started),'seconds')
 if failed:
     print('Failed entries',', '.join(failed))

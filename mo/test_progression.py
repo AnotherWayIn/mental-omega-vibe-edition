@@ -10,6 +10,7 @@ import tempfile
 
 from content import Mix, here
 from progression import parse_ini, verify_progression
+from solo_app import selected_app, verify_inputs
 
 
 def run_win(binary, private, result, mission, first, second):
@@ -19,7 +20,8 @@ def run_win(binary, private, result, mission, first, second):
     # Continue on the first post-victory score screen, then stop in mission two.
     script.write_text('d1+3000 click 720 560\n320 quit\n')
     env = {k: v for k, v in os.environ.items() if not k.startswith(('MO_', 'RA2_NATIVE_'))}
-    env.update(HOME=str(path), SDL_VIDEO_DRIVER='dummy', SDL_AUDIO_DRIVER='dummy',
+    env.update(HOME=str(path), TMPDIR=str(path), RA2_NATIVE_SETTINGS=str(path/'settings'),
+               SDL_VIDEO_DRIVER='dummy', SDL_AUDIO_DRIVER='dummy',
                MO_MISSION_ID=mission, MO_DIFFICULTY='2', RA2_NATIVE_MOVIE_SKIP='1',
                RA2_NATIVE_IGNORE_FOCUS='1', RA2_NATIVE_CRASH_TRACE='1',
                RA2_NATIVE_SOAK_SPEED='0',RA2_NATIVE_UNCAPPED='1',
@@ -43,17 +45,18 @@ def run_win(binary, private, result, mission, first, second):
 
 
 def main():
-    app = here.parents[1] / 'Mental Omega Native.app/Contents'
+    app = selected_app()/'Contents'
     args = argparse.ArgumentParser(description=__doc__)
     args.add_argument('--binary', type=Path, default=app / 'MacOS/MentalOmega')
     args.add_argument('--data-dir', type=Path, default=app / 'Resources/Game')
     args.add_argument('--graph-only', action='store_true')
     args.add_argument('--unstaged', action='store_true',
                       help='Test the embedded mapselmo.ini before staging mapselmd.ini')
-    args.add_argument('--jobs', type=int, default=2)
+    args.add_argument('--jobs', type=int, default=1)
     args.add_argument('missions', nargs='*', help='Battle IDs, default is all four openings')
     a = args.parse_args()
     source = a.data_dir.resolve()
+    verify_inputs(a.binary, source)
     mixes = [Mix(f) for f in sorted(source.glob('expandmd*.mix'), reverse=True)]
 
     def read(name):

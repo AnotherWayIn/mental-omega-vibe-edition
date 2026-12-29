@@ -7,19 +7,23 @@ those of the original missions.
 """
 from pathlib import Path
 import os,re,subprocess,tempfile,sys
-from content import data,here
+from solo_app import selected_app, verify_inputs, mission_data, write_test_map
 
-app=here.parents[1]/'Mental Omega Native.app/Contents'
+here=Path(__file__).resolve().parent
+app=selected_app()/'Contents'
 folder=Path(tempfile.mkdtemp(dir=here,prefix='action-check-'))
 print(folder,flush=True)
 binary=Path(sys.argv[1]).resolve() if len(sys.argv)>1 else app/'MacOS/MentalOmega'
-game=folder/'Game'
-subprocess.run(['/bin/cp','-cR',app/'Resources/Game',game],check=True)
+source=app/'Resources/Game'
+verify_inputs(binary, source)
+scratch=tempfile.TemporaryDirectory(dir=folder)
+game=Path(scratch.name)/'Game'
+subprocess.run(['/bin/cp','-cR',source,game],check=True)
 
 def play(key,blob,difficulty,frames,orders=''):
     m=folder/key
     m.mkdir()
-    (game/(key+'.map')).write_bytes(blob)
+    write_test_map(game, key+'.map', blob)
     script=m/'play.script'
     script.write_text(f'{frames+2} quit\n')
     env=dict(PATH='/usr/bin:/bin:/usr/sbin:/sbin',HOME=str(m),TMPDIR=str(m),
@@ -41,7 +45,7 @@ def play(key,blob,difficulty,frames,orders=''):
     return s
 
 if len(sys.argv)<3 or sys.argv[2]=='tools':
-    src=data('AEAGLESFLY.MAP')
+    src=mission_data(source, 'AEAGLESFLY.MAP')
     old=b'01000361=1,147,0,13,0,0,0,0,A'
     assert src.count(old)==1
     # Leave the native, originally tagged driver action in place.
@@ -53,7 +57,7 @@ if len(sys.argv)<3 or sys.argv[2]=='tools':
     assert re.findall(r'^mo-action 148 voice (-?\d+)$',s,re.M)[:4]==['-1','3','1','0']
     print('PASS Easy controlled actions, signed auxiliary power, five tagged vehicles and EVA mute / switch',flush=True)
 if len(sys.argv)<3 or sys.argv[2]=='convert':
-    src=data('EREALITY.MAP')
+    src=mission_data(source, 'EREALITY.MAP')
     old=b'01004901=3,37,0,74,37,0,75,60,2,1,LIBRA1'
     enable=b'01004901=UnitedStates,<none>,[Crate] Statue Sight 1,1,1,1,1,0'
     assert src.count(old)==src.count(enable)==1
@@ -70,3 +74,4 @@ if len(sys.argv)<3 or sys.argv[2]=='convert':
         assert f'mo-child TP_PsionicsLV1{suffix}Aura projectile WOCP' in s
     assert 'mo-airburst' not in s
     print('PASS Hard controlled team conversion and no invalid airburst children',flush=True)
+scratch.cleanup()

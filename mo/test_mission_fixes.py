@@ -1,13 +1,13 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Verify the extended blast iterator. Pass an executable to replay the three campaign regressions."""
 from pathlib import Path
-import concurrent.futures
 import os
 import re
 import subprocess
 import sys
 import tempfile
 from mission_fixes import iterator
+from solo_app import selected_app, verify_inputs
 
 here=Path(__file__).resolve().parent
 root=Path(tempfile.mkdtemp(dir=here,prefix='spread-check-'))
@@ -49,7 +49,8 @@ subprocess.run([root/'spread'],check=True)
 
 if len(sys.argv)>1:
     binary=Path(sys.argv[1]).resolve()
-    game=here.parents[1]/'Mental Omega Native.app/Contents/Resources/Game'
+    game=selected_app()/'Contents/Resources/Game'
+    verify_inputs(binary, game)
     def check(key):
         folder=root/key
         folder.mkdir()
@@ -72,6 +73,5 @@ if len(sys.argv)>1:
         print('PASS' if passed else 'FAIL',key,'exit',p.returncode,'extended blasts',len(spreads),
             sorted(set(spreads)),'through frame 360' if passed else 'check run.log',flush=True)
         return passed
-    with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
-        ok=list(pool.map(check,['EREALITY','EMIGDAL','FCAPSULE']))
+    ok=[check(key) for key in ('EREALITY','EMIGDAL','FCAPSULE')]
     if not all(ok):raise SystemExit(1)

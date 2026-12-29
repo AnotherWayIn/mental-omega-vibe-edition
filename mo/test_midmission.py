@@ -3,12 +3,14 @@
 from pathlib import Path
 import os, re, subprocess, sys, tempfile
 from test_objectives import commands, sidebar
+from solo_app import selected_app, verify_inputs
 
 here = Path(__file__).resolve().parent
-app = here.parents[1] / "Mental Omega Native.app/Contents"
+app = selected_app()/'Contents'
 exe = Path(sys.argv[1]).resolve() if len(sys.argv)>1 else app/'MacOS/MentalOmega'
 root = Path(tempfile.mkdtemp(prefix="resume-SROAD-", dir=here))
 print(root, flush=True)
+verify_inputs(exe, app/'Resources/Game')
 profile = root/'profile'
 profile.mkdir()
 

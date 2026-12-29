@@ -10,9 +10,10 @@ from pathlib import Path
 import re
 import subprocess
 import tempfile
+from solo_app import selected_app
 
 here = Path(__file__).resolve().parent
-app = here.parents[1] / 'Mental Omega Native.app/Contents'
+app = selected_app()/'Contents'
 
 # Frame, deployed unit type, index, relative destination. The two repair
 # drones cover one launcher each. Move tanks and infantry to both flanks.

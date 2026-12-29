@@ -24,6 +24,7 @@ python3 -B tools/check_tree.py
 python3 -B mo/vibe39/diagnostics/test_diagnostics.py
 python3 -B mo/vibe39/diagnostics/test_window_helper.py
 python3 -B yr/tools/test_mac_link.py
+python3 -B mo/test_solo_app.py
 /bin/zsh mo/vibe39/branding/check_ui.sh
 ```
 
@@ -79,6 +80,21 @@ python3 -B mo/vibe39/pair.py --app "$APP" --lan --frames 2200
 ```
 
 The clients use temporary test profiles and local logs. A loopback run checks the lobby, chat and simulation consistency. A match across two physical Macs needs separate verification.
+
+### Single-player checks
+
+Use the same Vibe Edition app for the executable, maps and rules. These checks use isolated profiles, dummy audio and video, and one game process at a time by default. Run on an APFS volume with space for temporary data and saves.
+
+```sh
+export MO_TEST_APP="$APP"
+python3 -B mo/test_progression.py --graph-only
+python3 -B mo/test_solo.py --app "$APP"
+python3 -B mo/test_relaunch.py "$REPORTS" --app "$APP"
+```
+
+Set `REPORTS` to the first line printed by `test_solo.py` before running the last command. It checks the recorded executable, reports and three saves before loading them through Single Player. To try another reader, use `--app "$OTHER_APP" --source-app "$APP"`. Keep the reports and temporary profiles in their original locations.
+
+The suite verifies saves, effect timers, AI expansion and scripted mission actions. Its score-screen checks trigger victories to exercise transitions. For a separate launch check of all 97 entries, run `python3 -B mo/test_mission_catalog.py` with the same `MO_TEST_APP`. Set `MO_ONLY=all1,sov1,EPEACE,FNOBODY` for just the four campaign openings. These checks do not establish that every campaign can be completed.
 
 ## Source map
 

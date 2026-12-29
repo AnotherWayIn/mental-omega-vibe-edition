@@ -13,9 +13,12 @@ here=Path(__file__).resolve().parent
 sys.path.insert(0,str(here.parent/'tools'))
 from original_save_compare import streams
 from saves import VERSION
+from solo_app import selected_app, verify_inputs
 
 cli=argparse.ArgumentParser(description=__doc__)
-cli.add_argument('--app',type=Path,default=here.parents[1]/'Mental Omega Vibe Edition.app',
+if not __debug__:
+    cli.error('Run with assertions enabled')
+cli.add_argument('--app',type=Path,default=selected_app(),
                  help='Installed app used to create the save')
 cli.add_argument('--binary',type=Path,help='Override the app executable')
 cli.add_argument('--data',type=Path,help='Override the app game folder')
@@ -45,6 +48,7 @@ assert not a.emp or (not a.mission and not a.dialog and a.first_frame==180)
 assert not a.effects or (not a.emp and not a.mission and not a.dialog and a.first_frame==180)
 root=Path(tempfile.mkdtemp(prefix='save-roundtrip-',dir=here))
 print(root,flush=True)
+verify_inputs(a.binary, a.data)
 reader=None
 if a.load_app:
     import hashlib,plistlib
@@ -84,16 +88,16 @@ def run(name,script,extra,orders='',save=None,mission=None,folder=profile):
     if name=='load-dialog' or a.dialog and name=='save':env['RA2_NATIVE_SCRIPT_AS_USER']='1'
     seconds=a.timeout or (95 if name=='save' else 70)
     binary,game=a.binary.resolve(),a.data.resolve()
+    env.update(RA2_NATIVE_SETTINGS=str(root/'settings'),TMPDIR=str(root),
+               RA2_NATIVE_NO_RELAUNCH='1',RA2_NATIVE_TEST_LAN_LOOPBACK='1')
     if reader:
-        env.update(RA2_NATIVE_SETTINGS=str(root/'settings'),TMPDIR=str(root),
-                   RA2_NATIVE_NO_RELAUNCH='1',RA2_NATIVE_TEST_LAN_LOOPBACK='1')
         if name!='save':
             binary,game=reader/'MacOS/MentalOmega',reader/'Resources/Game'
     cmd=[binary,'--data-dir',game,'--write-dir='+str(folder),
          '--game-args=-noaudio -CD.','--input-script='+str(path),'--run-seconds='+str(seconds),*extra]
     log=root/(name+'.log')
     with log.open('w') as out:
-        subprocess.run(cmd,cwd='/',env=env,stdout=out,stderr=subprocess.STDOUT,timeout=seconds+50)
+        subprocess.run(cmd,cwd='/',env=env,stdout=out,stderr=subprocess.STDOUT,timeout=seconds+50,check=True)
     text=log.read_text(errors='replace')
     if a.level:
         levels=[int(n) for n in re.findall(r'^mo-economy tick \d+ use \d+ output \d+ level (\d+)',text,re.M)]

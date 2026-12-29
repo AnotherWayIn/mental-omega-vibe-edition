@@ -2,11 +2,13 @@
 """Exercise the normal menu, starting units and computer opponent on an unmodified skirmish."""
 import os,re,subprocess,sys,tempfile
 from pathlib import Path
+from solo_app import selected_app, verify_inputs
 here=Path(__file__).resolve().parent
 root=Path(tempfile.mkdtemp(prefix='ai-match-',dir=here))
 print(root,flush=True)
-app=here.parents[1]/'Mental Omega Native.app/Contents'
+app=selected_app()/'Contents'
 binary=Path(sys.argv[1]).resolve() if len(sys.argv)>1 else app/'MacOS/MentalOmega'
+verify_inputs(binary, app/'Resources/Game')
 script=root/'start.script'
 script.write_text('\n'.join((here/'produce.script').read_text().splitlines()[:4])+'\n7800 quit\n')
 # Use existing infantry. Don't add units or force a win or loss.
@@ -29,6 +31,6 @@ for group in s.split('harness-order '):
         print('Computer buildings on map',len(names),', '.join(sorted(set(names))))
 print('Process exit',p.returncode)
 print('\n'.join(l for l in s.splitlines() if l.startswith(('harness-order','run-to: target','soak-house','scenario: starting','host: quitting')))[-1100:])
-assert 'signal ' not in s and 'unrecovered' not in s and 'harness-order 30 deploy AMCV: 1' in s
+assert p.returncode==0 and 'signal ' not in s and 'unrecovered' not in s and 'harness-order 30 deploy AMCV: 1' in s
 assert 'harness-order 3100 list: ' in s and any(len(a)>=3 for a in summaries)
 print('PASS AI expanded its base from its own starting units during a skirmish')

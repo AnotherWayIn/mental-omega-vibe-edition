@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Read ordinary uncompressed Mental Omega MIX entries by their Westwood file names."""
 from pathlib import Path
+from functools import cache
 import zlib,struct
 here=Path(__file__).resolve().parent
 game=here.parents[1]/'Mental Omega'/'Game'
@@ -25,13 +26,16 @@ class Mix:
             data=f.read(length)
             if len(data)!=length:raise ValueError('Short entry')
             return data
-mods=[Mix(p) for p in sorted(game.glob('expandmo*.mix'),reverse=True)]
+@cache
+def source_mixes():
+    # Packaged tests also import Mix. Do not open a second installation for them.
+    return [Mix(p) for p in sorted(game.glob('expandmo*.mix'),reverse=True)]
 def data(name):
-    for m in mods:
+    for m in source_mixes():
         b=m.get(name)
         if b is not None:return b
 if __name__=='__main__':
-    for x in mods:
+    for x in source_mixes():
         print(x.path.name,len(x.index))
         for n in 'rulesmo.ini rulesmd.ini rules.ini artmo.ini artmd.ini art.ini ra2mo.csf ra2md.csf soundmo.ini themesmo.ini thememo.ini evamo.ini aimo.ini uimO.ini cameo.pal conquer.mix ra2.csf ra2md.ini areddawn.map audio.bag audiomo.bag localmd.mix localmo.mix xcc'.split():
             b=x.get(n)

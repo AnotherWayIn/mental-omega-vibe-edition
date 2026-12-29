@@ -13,7 +13,7 @@ import subprocess
 import sys
 import tempfile
 
-from content import data
+from solo_app import selected_app, verify_inputs, mission_data, write_test_map
 import superweapons
 
 here = Path(__file__).resolve().parent
@@ -51,12 +51,12 @@ def check_source():
         assert row['hits']>0, (row['file'],row['old'])
 
 
-def shand_fixture():
+def shand_fixture(source):
     # Keep the original delivery definitions, roster and launch trigger.
     # The mission starts with three blocking markers on the map. Give the
     # player one shot on a starting marker instead of waiting for the yard.
-    shand = data('SHAND.MAP').decode('latin1')
-    rules = (here/'Game/rulesmd.ini').read_text('latin1')
+    shand = mission_data(source, 'SHAND.MAP').decode('latin1')
+    rules = (source/'rulesmd.ini').read_text('latin1')
     assert 'SuperWeapons=Team3Special,Team1Special,Team2Special,' in shand
     for idx, shots in [(80,12),(81,6),(82,15)]:
         name = 'Team%dSpecial' % (idx-79)
@@ -79,13 +79,14 @@ def shand_fixture():
     return (head+'[Team1Special]\n'+body+'\n['+tail).encode('latin1')
 
 
-def play(binary, blob):
-    source = here.parents[1]/'Mental Omega Native.app/Contents/Resources/Game'
+def play(binary, source, blob):
+    verify_inputs(binary, source)
     tmp = Path(tempfile.mkdtemp(dir=here,prefix='super-check-'))
     print(tmp,flush=True)
-    game = tmp/'Game'
+    scratch = tempfile.TemporaryDirectory(dir=tmp)
+    game = Path(scratch.name)/'Game'
     subprocess.run(['/bin/cp','-cR',source,game],check=True)
-    (game/'SHAND.MAP').write_bytes(blob)
+    write_test_map(game, 'SHAND.MAP', blob)
     script = tmp/'play.script'
     script.write_text('162 quit\n')
     # The harness calls Grant(true) and Forced_Charge itself. Prove a
@@ -107,6 +108,7 @@ def play(binary, blob):
                             '--input-script='+str(script),'--run-to=never','--run-seconds=90',
                             '--game-args=-noaudio -CD.'],env=env,cwd='/',stdout=log,
                            stderr=subprocess.STDOUT,timeout=120)
+    scratch.cleanup()
     trace = (tmp/'run.log').read_text(errors='replace')
     for line in trace.splitlines():
         if line.startswith(('mo-grant Team1','mo-delivery Team1','mo-launch 75','harness-super',
@@ -133,8 +135,9 @@ def play(binary, blob):
 
 
 if __name__=='__main__':
-    fixture = shand_fixture()
+    source = selected_app()/'Contents/Resources/Game'
+    fixture = shand_fixture(source)
     if '--no-syntax' not in sys.argv:
         check_source()
     if len(sys.argv)>1 and not sys.argv[1].startswith('--'):
-        play(Path(sys.argv[1]).resolve(), fixture)
+        play(Path(sys.argv[1]).resolve(), source, fixture)

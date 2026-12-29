@@ -1,29 +1,32 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Open saves through Single Player from a cold launch, using test profiles only."""
 import argparse
-from concurrent.futures import ThreadPoolExecutor
 import hashlib
 from pathlib import Path
 import re
 import shutil
 import subprocess
 import tempfile
+from solo_app import saved_games, selected_app
+from vibe39.game_session import one_match
 
 here = Path(__file__).resolve().parent
 cli = argparse.ArgumentParser(description=__doc__)
 cli.add_argument('solo', type=Path, help='Reports directory printed by test_solo.py')
-cli.add_argument('--app', type=Path, default=here.parents[1]/'Mental Omega Native.app')
+cli.add_argument('--app', type=Path, default=selected_app())
+cli.add_argument('--source-app', type=Path, help='Original test_solo.py app if testing a different reader')
 args = cli.parse_args()
-contents = args.app.resolve()/'Contents'
+if not __debug__:
+    cli.error('Run with assertions enabled')
+if args.solo.resolve(strict=True).parent != here:
+    cli.error('Use the local reports folder printed by test_solo.py')
+cases = saved_games(args.solo, (args.source_app or args.app).expanduser())
+contents = args.app.expanduser().resolve(strict=True)/'Contents'
 exe = contents/'MacOS/MentalOmega'
+reader_digest = hashlib.sha256(exe.read_bytes()).hexdigest()
 root = Path(tempfile.mkdtemp(dir=here, prefix='relaunch-'))
 print(root, flush=True)
-print('Executable SHA-256', hashlib.sha256(exe.read_bytes()).hexdigest(), flush=True)
-
-def location(report):
-    path = Path((args.solo/(report+'.log')).read_text().splitlines()[0])
-    assert path.resolve().parent == here
-    return path
+print('Executable SHA-256', reader_digest, flush=True)
 
 def launch(item):
     scenario, source = item
@@ -47,6 +50,7 @@ def launch(item):
                             '--run-seconds=110','--run-to=frames','--frames=300'],
                            cwd='/',env=env,stdout=out,stderr=subprocess.STDOUT,timeout=130)
     trace = log.read_text(errors='replace')
+    assert hashlib.sha256(exe.read_bytes()).hexdigest() == reader_digest, 'Reader changed during relaunch'
     assert p.returncode == 0 and 'unrecovered' not in trace, log
     assert 'resume: loaded' not in trace and 'dialog shown #3 ' in trace, log
     assert re.search(r'^stg: open '+re.escape(source.name)+r' -> .* mode 20$',trace,re.M), log
@@ -55,9 +59,6 @@ def launch(item):
     assert source.read_bytes() == (profile/source.name).read_bytes(), log
     print('PASS Single Player → Load Saved Game', scenario, source.name, '300 frames', flush=True)
 
-manual, = (location('menu')/'w').glob('SAVE????.SAV')
-cases = [('BLOODFEUDREDUX.YRM', manual),
-         ('EPEACE.MAP', location('mission')/'w/EPEACE.MO401.sav'),
-         ('SROAD.MAP', location('midmission')/'profile/WATCH.SAV')]
-with ThreadPoolExecutor(max_workers=3) as workers:
-    list(workers.map(launch, cases))
+with one_match():
+    for case in cases:
+        launch(case)
