@@ -8,7 +8,7 @@ Play campaigns, skirmishes and Mac multiplayer on Apple silicon. Vibe Edition ru
 
 [![Armoured columns attack a snowbound base, with fire and smoke spreading across the front and the infantry panel open on the right](docs/screenshots/battle.jpg)](docs/screenshots/battle.jpg)
 
-*A staged campaign battle in Modern HD. All five screenshots come from build 39.7. Select any image to see it at full size.*
+*A staged campaign battle in Modern HD. The gallery shows build 39.7. Select any screenshot to see it at full size.*
 
 ## Screenshots
 
@@ -42,27 +42,64 @@ Use the same Vibe Edition build on both Macs. On the same Wi-Fi or LAN, choose *
 
 ### Play online with Tailscale
 
-Tailscale lets two Macs play over the internet. The game has no preset account, network or opponent. If both Macs are already on the same Tailscale network, skip to [Start a match](#start-a-match).
+Tailscale lets two Macs play over the internet. The game has no preset account, network or opponent. If your Macs can already reach each other through Tailscale, skip to [Start a match](#start-a-match). Select any screenshot to enlarge it.
 
 #### One-time setup
 
-**Both players** follow these steps to [share just their gaming Macs](https://tailscale.com/docs/features/sharing) with each other.
+**Both players** install Tailscale and [share just their gaming Macs](https://tailscale.com/docs/features/sharing) with each other.
 
-1. [Download Tailscale for Mac](https://tailscale.com/download/mac), run the installer and open Tailscale. Allow its network extension and VPN configuration if prompted.
-2. Sign in with your personal account. Open [Machines](https://console.tailscale.com/admin/machines) and find your Mac.
-3. Click **… → Share → Share by email** beside your Mac. Enter your friend’s email and click **Share**.
-4. Accept your friend’s Tailscale email invitation in your browser. Click the Tailscale icon in the menu bar and look for their Mac. Leave Tailscale connected.
+1. On the [Tailscale download page](https://tailscale.com/download/mac), choose **macOS** and click **Download Tailscale for macOS**. Run the installer and open Tailscale.
+2. Allow the [network extension](https://tailscale.com/docs/concepts/macos-sysext) and VPN configuration if prompted. Sign in with your own account.
+
+<p align="center">
+  <a href="docs/screenshots/tailscale/mac-download.png"><img src="docs/screenshots/tailscale/mac-download.png" width="456" alt="The macOS tab selected above the Download Tailscale for macOS button"></a>
+  <a href="docs/screenshots/tailscale/sign-in.png"><img src="docs/screenshots/tailscale/sign-in.png" width="192" alt="Tailscale sign-in screen with an empty email field and a choice of sign-in providers"></a>
+</p>
+
+3. Open [Machines](https://console.tailscale.com/admin/machines). Beside your gaming Mac, click **… → Share → Share by email**. Enter your friend’s email and click **Share**.
+4. Accept your friend’s Tailscale email invitation in your browser. Click the Tailscale icon in the menu bar and check that you can see their Mac. Leave Tailscale connected.
 
 Only share with someone you trust. Sharing can give them access to other services on that Mac until you [revoke access](https://tailscale.com/docs/features/sharing#revoke-an-invite).
 
 #### Start a match
 
-1. **Host** — In the Vibe Edition launcher, choose **Tailscale → Host Game**, enter a display name and click **Copy Link and Wait**. Send the game link privately and keep the window open. The link contains your Tailscale address and expires in five minutes.
-2. **Guest** — In the launcher, choose **Tailscale → Join via Link**. Paste the full game link, click **Review Invite**, check the host and click **Join Game**.
-3. **Both** — When **Macs connected** appears, click **Open Game**.
-4. **Host** — Choose **Network → New** and pick a map.
-5. **Guest** — Open **Network**, select the room and click **Join**, then **Accept**.
-6. **Host** — Click **Start Game**.
+Both players open the Vibe Edition launcher and click **Tailscale**. Pick one person to host. The host creates a fresh **game link** for each match. This link is separate from the Tailscale setup email.
+
+<details>
+<summary>Show where to click in the launcher</summary>
+
+<p align="center">
+  <a href="docs/screenshots/tailscale/launcher.png"><img src="docs/screenshots/tailscale/launcher.png" width="210" alt="Vibe Edition launcher with Tailscale as the third button, below Choose Mission"></a>
+  <a href="docs/screenshots/tailscale/choose-role.png"><img src="docs/screenshots/tailscale/choose-role.png" width="270" alt="Play over Tailscale with Host Game above Join via Link"></a>
+</p>
+
+</details>
+
+| Host | Guest |
+| --- | --- |
+| Choose **Host Game**, enter a display name and click **Copy Link and Wait**. Send the link privately to your friend and keep the window open. | Choose **Join via Link**. Paste the full game link, click **Review Invite**, check the host and click **Join Game**. |
+| [<img src="docs/screenshots/tailscale/host-game.png" width="296" alt="Host window with a sample display name above Copy Link and Wait">](docs/screenshots/tailscale/host-game.png) | [<img src="docs/screenshots/tailscale/join-link.png" width="370" alt="Guest window with an empty game link field above Review Invite">](docs/screenshots/tailscale/join-link.png) |
+
+The game link contains the host’s Tailscale address and expires in **five minutes**.
+
+When **Macs connected** appears, both players click **Open Game**, then choose **Network** on the main menu.
+
+<p align="center">
+  <a href="docs/screenshots/tailscale/connected.png"><img src="docs/screenshots/tailscale/connected.png" width="258" alt="The guest sees Macs connected and a blue Open Game button"></a>
+  <a href="docs/screenshots/tailscale/network.png"><img src="docs/screenshots/tailscale/network.png" width="358" alt="The Network button highlighted just below Internet on the main menu"></a>
+</p>
+
+In the screenshots, **Alpha** hosts and **Bravo** joins. Look for your host’s name under **Games**.
+
+| 1. Host creates a room | 2. Guest joins the room |
+| --- | --- |
+| Click **New** and pick a map. | Select the host’s room and click **Join**. |
+| [![Alpha in the Network lobby with New highlighted](docs/screenshots/tailscale/new-room.png)](docs/screenshots/tailscale/new-room.png) | [![Bravo selects Alpha’s Game with Join highlighted](docs/screenshots/tailscale/join-room.png)](docs/screenshots/tailscale/join-room.png) |
+
+| 3. Guest confirms | 4. Host starts the match |
+| --- | --- |
+| Click **Accept** when ready. | Wait for **2 of 2 ready**, then click **Start Game**. |
+| [![Guest screen with 1 of 2 ready and Accept highlighted](docs/screenshots/tailscale/accept.png)](docs/screenshots/tailscale/accept.png) | [![Host screen with 2 of 2 ready and Start Game highlighted](docs/screenshots/tailscale/start-game.png)](docs/screenshots/tailscale/start-game.png) |
 
 **Trouble connecting?** Check both Macs are online in Tailscale and try a fresh game link. Custom Tailscale rules must allow UDP port 26308 between the Macs.
 
