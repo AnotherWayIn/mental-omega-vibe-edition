@@ -75,12 +75,14 @@ Both players open the Vibe Edition launcher and click **Tailscale**. Pick one pe
 
 </details>
 
-| Host | Guest |
-| --- | --- |
-| Choose **Host Game**, enter a display name and click **Copy Link and Wait**. Send the link privately to your friend and keep the window open. | Choose **Join via Link**. Paste the full game link, click **Review Invite**, check the host and click **Join Game**. |
-| [<img src="docs/screenshots/tailscale/host-game.png" width="296" alt="Host window with a sample display name above Copy Link and Wait">](docs/screenshots/tailscale/host-game.png) | [<img src="docs/screenshots/tailscale/join-link.png" width="370" alt="Guest window with an empty game link field above Review Invite">](docs/screenshots/tailscale/join-link.png) |
+**Host** — Choose **Host Game**, enter a display name and click **Copy Link and Wait**. Send the link privately to your friend and keep the window open. The link contains your Tailscale address and expires in **five minutes**.
 
-The game link contains the host’s Tailscale address and expires in **five minutes**.
+**Guest** — Choose **Join via Link**. Paste the full game link, click **Review Invite**, check the host and click **Join Game**.
+
+<p align="center">
+  <a href="docs/screenshots/tailscale/host-game.png"><img src="docs/screenshots/tailscale/host-game.png" width="326" alt="Host window with a sample display name above Copy Link and Wait"></a>
+  <a href="docs/screenshots/tailscale/join-link.png"><img src="docs/screenshots/tailscale/join-link.png" width="408" alt="Guest window with an empty game link field above Review Invite"></a>
+</p>
 
 When **Macs connected** appears, both players click **Open Game**, then choose **Network** on the main menu.
 
@@ -91,15 +93,21 @@ When **Macs connected** appears, both players click **Open Game**, then choose *
 
 In the screenshots, **Alpha** hosts and **Bravo** joins. Look for your host’s name under **Games**.
 
-| 1. Host creates a room | 2. Guest joins the room |
-| --- | --- |
-| Click **New** and pick a map. | Select the host’s room and click **Join**. |
-| [![Alpha in the Network lobby with New highlighted](docs/screenshots/tailscale/new-room.png)](docs/screenshots/tailscale/new-room.png) | [![Bravo selects Alpha’s Game with Join highlighted](docs/screenshots/tailscale/join-room.png)](docs/screenshots/tailscale/join-room.png) |
+1. **Host** — Click **New** and pick a map.
+2. **Guest** — Select the host’s room and click **Join**.
 
-| 3. Guest confirms | 4. Host starts the match |
-| --- | --- |
-| Click **Accept** when ready. | Wait for **2 of 2 ready**, then click **Start Game**. |
-| [![Guest screen with 1 of 2 ready and Accept highlighted](docs/screenshots/tailscale/accept.png)](docs/screenshots/tailscale/accept.png) | [![Host screen with 2 of 2 ready and Start Game highlighted](docs/screenshots/tailscale/start-game.png)](docs/screenshots/tailscale/start-game.png) |
+<p align="center">
+  <a href="docs/screenshots/tailscale/new-room.png"><img src="docs/screenshots/tailscale/new-room.png" width="398" alt="Alpha in the Network lobby with New highlighted"></a>
+  <a href="docs/screenshots/tailscale/join-room.png"><img src="docs/screenshots/tailscale/join-room.png" width="398" alt="Bravo selects Alpha’s Game with Join highlighted"></a>
+</p>
+
+3. **Guest** — Click **Accept** when ready.
+4. **Host** — Wait for **2 of 2 ready**, then click **Start Game**.
+
+<p align="center">
+  <a href="docs/screenshots/tailscale/accept.png"><img src="docs/screenshots/tailscale/accept.png" width="398" alt="Guest screen with 1 of 2 ready and Accept highlighted"></a>
+  <a href="docs/screenshots/tailscale/start-game.png"><img src="docs/screenshots/tailscale/start-game.png" width="398" alt="Host screen with 2 of 2 ready and Start Game highlighted"></a>
+</p>
 
 **Trouble connecting?** Check both Macs are online in Tailscale and try a fresh game link. Custom Tailscale rules must allow UDP port 26308 between the Macs.
 
