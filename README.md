@@ -2,7 +2,7 @@
 
 Play campaigns, skirmishes and Mac multiplayer on Apple silicon. Vibe Edition runs on Metal and lets you switch between the original Classic look and Modern HD.
 
-**[Download the Mac installer](https://github.com/AnotherWayIn/mental-omega-vibe-edition/releases/download/v0.10.0-39.7/Install-Vibe-Edition-39.7.zip)** · [Release notes and checksums](https://github.com/AnotherWayIn/mental-omega-vibe-edition/releases/tag/v0.10.0-39.7) · [Installation](#play-on-your-mac)
+**[Download the Mac installer](https://github.com/AnotherWayIn/mental-omega-vibe-edition/releases/download/v0.10.0-39.7/Install-Vibe-Edition-39.7.zip)** · [Release notes and checksums](https://github.com/AnotherWayIn/mental-omega-vibe-edition/releases/tag/v0.10.0-39.7) · [Installation](#play-on-your-mac) · [Play online with Tailscale](#play-online-with-tailscale)
 
 **0.10.0 build 39.7** · Apple silicon · macOS 13 or later · 6.42 GB download · 23 GB free during installation
 
@@ -38,13 +38,33 @@ If a download stops, click **Install & Play** again. The installer reuses verifi
 
 ## Play with another Mac
 
-Use the same build on both Macs. For a local game, choose **Play Offline or LAN**, then **Network**. One player hosts and the other joins the room.
+Use the same Vibe Edition build on both Macs. On the same Wi-Fi or LAN, choose **Play Offline or LAN → Network**. One player hosts and the other joins. Tailscale is optional.
 
-For a remote match, connect both Macs to your own shared Tailscale network. Tailscale is optional. The game has no preset account, network or peer.
+### Play online with Tailscale
 
-1. In the launcher, the host chooses **Tailscale → Host Game**, picks a display name and clicks **Copy Link and Wait**.
-2. Share the link privately with the other player and keep the host window open. The link includes the host’s Tailscale address and expires after five minutes.
-3. The other player chooses **Tailscale → Join via Link**, pastes the link and reviews the host details before joining.
+Tailscale lets two Macs play over the internet. The game has no preset account, network or opponent. If both Macs are already on the same Tailscale network, skip to [Start a match](#start-a-match).
+
+#### One-time setup
+
+**Both players** follow these steps to [share just their gaming Macs](https://tailscale.com/docs/features/sharing) with each other.
+
+1. [Download Tailscale for Mac](https://tailscale.com/download/mac), run the installer and open Tailscale. Allow its network extension and VPN configuration if prompted.
+2. Sign in with your personal account. Open [Machines](https://console.tailscale.com/admin/machines) and find your Mac.
+3. Click **… → Share → Share by email** beside your Mac. Enter your friend’s email and click **Share**.
+4. Accept your friend’s Tailscale email invitation in your browser. Click the Tailscale icon in the menu bar and look for their Mac. Leave Tailscale connected.
+
+Only share with someone you trust. Sharing can give them access to other services on that Mac until you [revoke access](https://tailscale.com/docs/features/sharing#revoke-an-invite).
+
+#### Start a match
+
+1. **Host** — In the Vibe Edition launcher, choose **Tailscale → Host Game**, enter a display name and click **Copy Link and Wait**. Send the game link privately and keep the window open. The link contains your Tailscale address and expires in five minutes.
+2. **Guest** — In the launcher, choose **Tailscale → Join via Link**. Paste the full game link, click **Review Invite**, check the host and click **Join Game**.
+3. **Both** — When **Macs connected** appears, click **Open Game**.
+4. **Host** — Choose **Network → New** and pick a map.
+5. **Guest** — Open **Network**, select the room and click **Join**, then **Accept**.
+6. **Host** — Click **Start Game**.
+
+**Trouble connecting?** Check both Macs are online in Tailscale and try a fresh game link. Custom Tailscale rules must allow UDP port 26308 between the Macs.
 
 ## Contribute
 
